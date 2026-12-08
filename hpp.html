@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalkulator HPP UMKM – MY Financials</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/common.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js" data-auto-replace-svg="nest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>
+    [x-cloak]{display:none!important}
+    .inp{width:100%;border-radius:.625rem;border:1px solid #cbd5e1;padding:.5rem .75rem;font-size:.875rem;background:#fff}
+    .inp:focus{outline:none;border-color:#10b981;box-shadow:0 0 0 4px #d1fae5}
+    input[type=number]::-webkit-inner-spin-button{opacity:.4}
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div id="mf-header"></div>
+
+  <main x-data="hppApp()" x-init="init()" class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+
+    <!-- Judul -->
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between print:hidden">
+      <div>
+        <p class="text-sm font-bold uppercase tracking-widest text-brand-600">Untuk Usaha Rintisan &amp; UMKM</p>
+        <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Kalkulator Harga Pokok Produksi</h1>
+        <p class="mt-1 text-sm text-slate-600">Hitung biaya per produk dan tentukan harga jual yang menguntungkan.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <div class="relative" x-data="{ open:false }" @click.outside="open=false">
+          <button @click="open=!open" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <i class="fa-solid fa-box-archive"></i> <span>Produk tersimpan (<span x-text="saved.length"></span>)</span>
+          </button>
+          <div x-show="open" x-cloak x-transition class="absolute right-0 z-30 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            <p x-show="!saved.length" class="px-3 py-4 text-center text-sm text-slate-400">Belum ada produk tersimpan.</p>
+            <template x-for="s in saved" :key="s.id">
+              <div class="flex items-center justify-between gap-2 rounded-xl px-3 py-2 hover:bg-slate-50" :class="s.id === p.id ? 'bg-brand-50' : ''">
+                <button @click="loadProduct(s); open=false" class="min-w-0 flex-1 text-left">
+                  <p class="truncate text-sm font-semibold text-slate-800" x-text="s.name || 'Tanpa nama'"></p>
+                  <p class="text-xs text-slate-500">HPP <span x-text="MF.rupiah(s.summary?.hpp || 0)"></span> &middot; Jual <span x-text="MF.rupiah(s.summary?.price || 0)"></span></p>
+                </button>
+                <button @click="deleteProduct(s.id)" class="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-trash text-xs"></i></button>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="relative" x-data="{ open:false }" @click.outside="open=false">
+          <button @click="open=!open" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Contoh
+          </button>
+          <div x-show="open" x-cloak x-transition class="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            <template x-for="(t, i) in TEMPLATES" :key="i">
+              <button @click="useTemplate(i); open=false" class="block w-full rounded-xl px-3 py-2 text-left hover:bg-slate-50">
+                <p class="text-sm font-semibold text-slate-800" x-text="t.name"></p>
+                <p class="text-xs text-slate-500" x-text="t.category"></p>
+              </button>
+            </template>
+          </div>
+        </div>
+        <button @click="newProduct()" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-file"></i> Baru</button>
+        <button @click="saveProduct()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
+      </div>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-[1fr,380px]">
+      <!-- ================= FORM ================= -->
+      <div class="space-y-6 print:hidden">
+
+        <!-- 1. Info produk -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
+          <h2 class="flex items-center gap-2 font-bold text-slate-900"><span class="grid h-7 w-7 place-items-center rounded-lg bg-slate-900 text-xs text-white">1</span> Informasi produk</h2>
+          <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <label class="block sm:col-span-2">
+              <span class="text-sm font-semibold text-slate-700">Nama produk</span>
+              <input type="text" x-model="p.name" placeholder="cth. Keripik Pisang Balado 150 gr" class="inp mt-1.5">
+            </label>
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Hasil produksi per batch</span>
+              <div class="mt-1.5 flex gap-2">
+                <input type="number" min="1" x-model.number="p.yield" class="inp">
+                <input type="text" x-model="p.unit" class="inp !w-24" placeholder="pcs">
+              </div>
+              <span class="mt-1 block text-xs text-slate-500">Jumlah produk jadi sekali produksi.</span>
+            </label>
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Frekuensi produksi per bulan</span>
+              <div class="mt-1.5 flex items-center gap-2">
+                <input type="number" min="1" x-model.number="p.batchesPerMonth" class="inp">
+                <span class="whitespace-nowrap text-sm text-slate-500">batch</span>
+              </div>
+              <span class="mt-1 block text-xs text-slate-500">Untuk membagi biaya bulanan &amp; menghitung BEP.</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 2. Bahan baku -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2 font-bold text-slate-900"><span class="grid h-7 w-7 place-items-center rounded-lg bg-slate-900 text-xs text-white">2</span> Bahan baku &amp; kemasan</h2>
+            <span class="text-sm font-bold text-slate-900" x-text="MF.rupiah(calc.material)"></span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">Isi harga beli dan jumlah yang dipakai untuk satu batch. Biaya dihitung otomatis secara proporsional.</p>
+
+          <div class="mt-4 hidden grid-cols-[1.6fr,1fr,.9fr,.7fr,.9fr,1fr,32px] gap-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 md:grid">
+            <span>Bahan</span><span>Harga beli</span><span>Isi beli</span><span>Satuan</span><span>Dipakai</span><span class="text-right">Biaya</span><span></span>
+          </div>
+          <div class="mt-2 space-y-3 md:space-y-2">
+            <template x-for="(m, i) in p.materials" :key="m.id">
+              <div class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[1.6fr,1fr,.9fr,.7fr,.9fr,1fr,32px] md:items-center md:border-0 md:p-0">
+                <input type="text" x-model="m.name" placeholder="Nama bahan" class="inp col-span-2 md:col-span-1">
+                <input type="number" min="0" x-model.number="m.price" placeholder="Harga" class="inp" title="Harga beli">
+                <input type="number" min="0" step="any" x-model.number="m.qty" placeholder="Isi" class="inp" title="Jumlah per pembelian">
+                <input type="text" x-model="m.uom" placeholder="kg" class="inp" title="Satuan">
+                <input type="number" min="0" step="any" x-model.number="m.use" placeholder="Pakai" class="inp" title="Jumlah dipakai per batch">
+                <p class="flex items-center text-sm font-semibold text-slate-800 md:justify-end" x-text="MF.rupiah(matCost(m))"></p>
+                <button @click="p.materials.splice(i, 1)" class="grid h-9 w-9 place-items-center justify-self-end rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </template>
+          </div>
+          <button @click="p.materials.push(row('m'))" class="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"><i class="fa-solid fa-plus"></i> Tambah bahan</button>
+        </section>
+
+        <!-- 3. Tenaga kerja -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2 font-bold text-slate-900"><span class="grid h-7 w-7 place-items-center rounded-lg bg-slate-900 text-xs text-white">3</span> Tenaga kerja langsung</h2>
+            <span class="text-sm font-bold text-slate-900" x-text="MF.rupiah(calc.labor)"></span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">Upah orang yang terlibat langsung dalam produksi untuk satu batch. Jangan lupa hitung upah Anda sendiri!</p>
+          <div class="mt-4 space-y-2">
+            <template x-for="(l, i) in p.labor" :key="l.id">
+              <div class="grid grid-cols-[1fr,.7fr,1fr,32px] items-center gap-2">
+                <input type="text" x-model="l.name" placeholder="cth. Tukang goreng" class="inp">
+                <div class="relative">
+                  <input type="number" min="0" step="any" x-model.number="l.people" class="inp pr-10" title="Jumlah orang">
+                  <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-slate-400">org</span>
+                </div>
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-slate-400">Rp</span>
+                  <input type="number" min="0" x-model.number="l.wage" class="inp pl-9" placeholder="Upah/org/batch" title="Upah per orang per batch">
+                </div>
+                <button @click="p.labor.splice(i, 1)" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </template>
+          </div>
+          <button @click="p.labor.push(row('l'))" class="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"><i class="fa-solid fa-plus"></i> Tambah tenaga kerja</button>
+        </section>
+
+        <!-- 4. Overhead -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="flex items-center gap-2 font-bold text-slate-900"><span class="grid h-7 w-7 place-items-center rounded-lg bg-slate-900 text-xs text-white">4</span> Biaya overhead</h2>
+            <span class="text-sm font-bold text-slate-900" x-text="MF.rupiah(calc.overhead)"></span>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">Biaya tidak langsung: gas, listrik, sewa, penyusutan alat. Pilih apakah biaya dihitung <b>per batch</b> atau <b>per bulan</b> (dibagi <span x-text="p.batchesPerMonth || 1"></span> batch).</p>
+          <div class="mt-4 space-y-2">
+            <template x-for="(o, i) in p.overhead" :key="o.id">
+              <div class="grid grid-cols-[1fr,1fr,auto,32px] items-center gap-2">
+                <input type="text" x-model="o.name" placeholder="cth. Gas LPG" class="inp">
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-slate-400">Rp</span>
+                  <input type="number" min="0" x-model.number="o.cost" class="inp pl-9">
+                </div>
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+                  <button @click="o.basis='batch'" class="rounded-md px-2.5 py-1.5" :class="o.basis==='batch' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">/batch</button>
+                  <button @click="o.basis='bulan'" class="rounded-md px-2.5 py-1.5" :class="o.basis==='bulan' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">/bulan</button>
+                </div>
+                <button @click="p.overhead.splice(i, 1)" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+            </template>
+          </div>
+          <button @click="p.overhead.push(row('o'))" class="mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"><i class="fa-solid fa-plus"></i> Tambah overhead</button>
+        </section>
+
+        <!-- 5. Harga jual -->
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
+          <h2 class="flex items-center gap-2 font-bold text-slate-900"><span class="grid h-7 w-7 place-items-center rounded-lg bg-slate-900 text-xs text-white">5</span> Strategi harga jual</h2>
+          <div class="mt-4 grid gap-5 sm:grid-cols-2">
+            <div>
+              <span class="text-sm font-semibold text-slate-700">Metode</span>
+              <div class="mt-1.5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+                <button @click="p.method='margin'" class="rounded-lg py-2" :class="p.method==='margin' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">Margin</button>
+                <button @click="p.method='markup'" class="rounded-lg py-2" :class="p.method==='markup' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">Markup</button>
+              </div>
+              <p class="mt-1.5 text-xs text-slate-500" x-show="p.method==='margin'">Margin: laba sebagai % dari <b>harga jual</b>.</p>
+              <p class="mt-1.5 text-xs text-slate-500" x-show="p.method==='markup'">Markup: laba sebagai % dari <b>HPP</b>.</p>
+            </div>
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-700" x-text="p.method === 'margin' ? 'Target margin' : 'Target markup'"></span>
+                <span class="rounded-lg bg-brand-50 px-2 py-0.5 text-sm font-bold text-brand-700" x-text="p.percent + '%'"></span>
+              </div>
+              <input type="range" min="5" :max="p.method==='margin' ? 80 : 200" step="1" x-model.number="p.percent" class="mt-3 w-full accent-brand-600">
+              <div class="mt-1 flex justify-between text-[11px] text-slate-400"><span>5%</span><span x-text="(p.method==='margin' ? 80 : 200) + '%'"></span></div>
+            </div>
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Pembulatan harga ke atas</span>
+              <select x-model.number="p.rounding" class="inp mt-1.5">
+                <option :value="1">Tanpa pembulatan</option>
+                <option :value="100">Kelipatan Rp 100</option>
+                <option :value="500">Kelipatan Rp 500</option>
+                <option :value="1000">Kelipatan Rp 1.000</option>
+                <option :value="5000">Kelipatan Rp 5.000</option>
+              </select>
+            </label>
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Harga pesaing (opsional)</span>
+              <div class="relative mt-1.5">
+                <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-slate-400">Rp</span>
+                <input type="number" min="0" x-model.number="p.competitor" class="inp pl-9" placeholder="0">
+              </div>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= RINGKASAN ================= -->
+      <aside class="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <div class="overflow-hidden rounded-2xl bg-slate-900 text-white shadow-xl">
+          <div class="p-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">HPP per <span x-text="p.unit || 'unit'"></span></p>
+            <p class="mt-1 text-4xl font-extrabold tracking-tight" x-text="MF.rupiah(calc.hpp)"></p>
+            <p class="mt-1 truncate text-sm text-slate-400" x-text="p.name || 'Produk tanpa nama'"></p>
+
+            <!-- Komposisi -->
+            <div class="mt-5">
+              <div class="flex h-3 gap-[2px] overflow-hidden rounded-full bg-slate-700">
+                <template x-for="c in composition" :key="c.label">
+                  <div class="h-full transition-all" :style="'width:' + c.pct + '%;background:' + c.color" :title="c.label + ': ' + MF.pct(c.pct, 0)"></div>
+                </template>
+              </div>
+              <div class="mt-3 space-y-1.5 text-xs">
+                <template x-for="c in composition" :key="c.label">
+                  <div class="flex items-center justify-between">
+                    <span class="flex items-center gap-2 text-slate-300"><span class="h-2.5 w-2.5 rounded-sm" :style="'background:' + c.color"></span><span x-text="c.label"></span></span>
+                    <span><span class="font-semibold" x-text="MF.rupiah(c.value)"></span> <span class="text-slate-400" x-text="'(' + MF.pct(c.pct, 0) + ')'"></span></span>
+                  </div>
+                </template>
+              </div>
+              <p class="mt-3 border-t border-white/10 pt-3 text-xs text-slate-400">Total biaya per batch: <span class="font-semibold text-white" x-text="MF.rupiah(calc.batchTotal)"></span> untuk <span x-text="MF.num(p.yield) + ' ' + (p.unit || 'unit')"></span></p>
+            </div>
+          </div>
+          <div class="bg-brand-600 p-6">
+            <p class="text-xs font-semibold uppercase tracking-widest text-brand-100">Saran harga jual</p>
+            <p class="mt-1 text-3xl font-extrabold tracking-tight" x-text="MF.rupiah(calc.price)"></p>
+            <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div><p class="text-xs text-brand-100">Laba per <span x-text="p.unit || 'unit'"></span></p><p class="font-bold" x-text="MF.rupiah(calc.profitUnit)"></p></div>
+              <div><p class="text-xs text-brand-100">Margin riil</p><p class="font-bold" x-text="MF.pct(calc.realMargin)"></p></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Proyeksi bulanan & BEP -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h3 class="font-bold text-slate-900">Proyeksi bulanan</h3>
+          <p class="text-xs text-slate-500">Jika seluruh produksi (<span x-text="MF.num(calc.unitsMonth) + ' ' + (p.unit || 'unit')"></span>) terjual.</p>
+          <dl class="mt-4 space-y-2 text-sm">
+            <div class="flex justify-between"><dt class="text-slate-600">Omzet</dt><dd class="font-semibold" x-text="MF.rupiah(calc.revenueMonth)"></dd></div>
+            <div class="flex justify-between"><dt class="text-slate-600">Total biaya produksi</dt><dd class="font-semibold" x-text="MF.rupiah(calc.costMonth)"></dd></div>
+            <div class="flex justify-between border-t border-slate-100 pt-2"><dt class="font-semibold text-slate-900">Laba kotor</dt><dd class="font-extrabold" :class="calc.profitMonth >= 0 ? 'text-brand-700' : 'text-rose-600'" x-text="MF.rupiah(calc.profitMonth)"></dd></div>
+          </dl>
+
+          <div class="mt-5 rounded-xl bg-amber-50 p-4">
+            <p class="flex items-center gap-2 text-sm font-bold text-amber-900"><i class="fa-solid fa-scale-balanced"></i> Titik impas (BEP)</p>
+            <template x-if="calc.bepUnits !== null">
+              <div>
+                <p class="mt-1 text-sm text-amber-900">Jual minimal <b x-text="MF.num(Math.ceil(calc.bepUnits)) + ' ' + (p.unit || 'unit')"></b> per bulan (<b x-text="MF.rupiah(Math.ceil(calc.bepUnits) * calc.price)"></b>) untuk menutup biaya tetap <span x-text="MF.rupiah(calc.fixedMonth)"></span>.</p>
+                <div class="mt-3 h-2 overflow-hidden rounded-full bg-amber-200/70">
+                  <div class="h-full rounded-full bg-amber-500" :style="'width:' + Math.min(100, calc.bepUnits / Math.max(1, calc.unitsMonth) * 100) + '%'"></div>
+                </div>
+                <p class="mt-1 text-xs text-amber-800"><span x-text="MF.pct(calc.bepUnits / Math.max(1, calc.unitsMonth) * 100, 0)"></span> dari kapasitas produksi bulanan</p>
+              </div>
+            </template>
+            <template x-if="calc.bepUnits === null">
+              <p class="mt-1 text-sm text-amber-900">Harga jual belum menutup biaya variabel per unit. Naikkan harga atau tekan biaya.</p>
+            </template>
+            <p class="mt-2 text-[11px] text-amber-700">Biaya tetap = overhead per bulan. Biaya variabel = bahan, tenaga kerja &amp; overhead per batch.</p>
+          </div>
+        </div>
+
+        <!-- Pesaing -->
+        <div x-show="p.competitor > 0" x-cloak class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h3 class="font-bold text-slate-900">Dibandingkan pesaing</h3>
+          <div class="mt-3 flex items-center gap-3">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl" :class="calc.price <= p.competitor ? 'bg-brand-50 text-brand-700' : 'bg-amber-50 text-amber-700'">
+              <span x-show="calc.price <= p.competitor"><i class="fa-solid fa-thumbs-up"></i></span>
+              <span x-show="calc.price > p.competitor"><i class="fa-solid fa-triangle-exclamation"></i></span>
+            </span>
+            <p class="text-sm text-slate-700">
+              Harga Anda <b x-text="MF.pct(Math.abs(calc.price - p.competitor) / p.competitor * 100, 0)"></b>
+              <span x-text="calc.price <= p.competitor ? 'lebih murah' : 'lebih mahal'"></span> dari pesaing (<span x-text="MF.rupiah(p.competitor)"></span>).
+              <span x-show="p.competitor < calc.hpp" class="font-semibold text-rose-600">Harga pesaing di bawah HPP Anda — tinjau efisiensi biaya.</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Skenario -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h3 class="font-bold text-slate-900">Skenario margin</h3>
+          <table class="mt-3 w-full text-sm">
+            <thead class="text-left text-xs text-slate-500"><tr><th class="py-1.5 font-semibold">Margin</th><th class="py-1.5 text-right font-semibold">Harga</th><th class="py-1.5 text-right font-semibold">Laba/bln</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              <template x-for="s in scenarios" :key="s.m">
+                <tr :class="s.active ? 'font-bold text-brand-700' : 'text-slate-700'">
+                  <td class="py-2" x-text="s.m + '%'"></td>
+                  <td class="py-2 text-right" x-text="MF.rupiah(s.price)"></td>
+                  <td class="py-2 text-right" x-text="MF.rupiah(s.profitMonth)"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <button @click="window.print()" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 print:hidden"><i class="fa-solid fa-print mr-1"></i> Cetak ringkasan</button>
+      </aside>
+    </div>
+  </main>
+
+  <div id="mf-footer"></div>
+
+  <script>
+    MF.renderShell('hpp');
+
+    const id = () => MF.uid();
+    const TEMPLATES = [
+      { name: 'Keripik Pisang Balado 150 gr', category: 'Makanan ringan', yield: 40, unit: 'bungkus', batchesPerMonth: 12, method: 'margin', percent: 35, rounding: 500, competitor: 15000,
+        materials: [['Pisang kepok', 60000, 1, 'tandan', 2], ['Minyak goreng', 38000, 2, 'liter', 2], ['Bumbu balado', 25000, 500, 'gr', 400], ['Gula pasir', 17000, 1, 'kg', 0.5], ['Plastik standing pouch', 85000, 100, 'pcs', 40], ['Stiker label', 30000, 100, 'pcs', 40]],
+        labor: [['Pengupas & penggoreng', 2, 50000]],
+        overhead: [['Gas LPG 3 kg', 22000, 'batch'], ['Sewa dapur', 600000, 'bulan'], ['Penyusutan peralatan', 100000, 'bulan'], ['Listrik', 120000, 'bulan']] },
+      { name: 'Es Kopi Susu Gula Aren', category: 'Minuman', yield: 50, unit: 'cup', batchesPerMonth: 26, method: 'margin', percent: 50, rounding: 1000, competitor: 18000,
+        materials: [['Biji kopi arabika', 180000, 1000, 'gr', 900], ['Susu UHT', 18500, 1000, 'ml', 7500], ['Gula aren cair', 45000, 1000, 'ml', 1000], ['Es batu', 10000, 1, 'kantong', 3], ['Cup + tutup + sedotan', 95000, 100, 'set', 50]],
+        labor: [['Barista', 1, 80000]],
+        overhead: [['Sewa booth', 1500000, 'bulan'], ['Listrik & air', 300000, 'bulan'], ['Penyusutan mesin kopi', 250000, 'bulan']] },
+      { name: 'Sabun Cair Cuci Piring 1 L', category: 'Produk rumah tangga', yield: 30, unit: 'botol', batchesPerMonth: 8, method: 'markup', percent: 60, rounding: 500, competitor: 14000,
+        materials: [['Texapon', 35000, 1, 'kg', 1.5], ['Garam industri', 8000, 1, 'kg', 1], ['Pewangi lemon', 40000, 100, 'ml', 60], ['Pewarna', 15000, 50, 'ml', 10], ['Botol 1 L + tutup', 3500, 1, 'pcs', 30]],
+        labor: [['Peracik & pengemas', 1, 60000]],
+        overhead: [['Air & listrik', 80000, 'bulan'], ['Transportasi antar', 15000, 'batch']] }
+    ];
+
+    function blank() {
+      return {
+        id: null, name: '', yield: 1, unit: 'pcs', batchesPerMonth: 4,
+        materials: [{ id: id(), name: '', price: null, qty: 1, uom: '', use: null }],
+        labor: [{ id: id(), name: '', people: 1, wage: null }],
+        overhead: [{ id: id(), name: '', cost: null, basis: 'batch' }],
+        method: 'margin', percent: 30, rounding: 500, competitor: null
+      };
+    }
+
+    function hppApp() {
+      return {
+        MF, TEMPLATES,
+        p: blank(),
+        saved: [],
+
+        init() {
+          this.saved = MF.load('hpp-products', []);
+          const draft = MF.load('hpp-draft', null);
+          if (draft) this.p = draft;
+          else this.useTemplate(0, true);
+          this.$watch('p', v => MF.save('hpp-draft', v), { deep: true });
+        },
+
+        row(kind) {
+          if (kind === 'm') return { id: id(), name: '', price: null, qty: 1, uom: '', use: null };
+          if (kind === 'l') return { id: id(), name: '', people: 1, wage: null };
+          return { id: id(), name: '', cost: null, basis: 'batch' };
+        },
+        matCost(m) { return (Number(m.qty) > 0) ? (Number(m.price) || 0) / Number(m.qty) * (Number(m.use) || 0) : 0; },
+
+        priceFor(hpp, method, pct, rounding) {
+          let price = method === 'margin' ? (pct >= 100 ? hpp * 100 : hpp / (1 - pct / 100)) : hpp * (1 + pct / 100);
+          const r = Number(rounding) || 1;
+          return Math.ceil(price / r) * r;
+        },
+
+        get calc() {
+          const p = this.p;
+          const y = Math.max(1, Number(p.yield) || 1);
+          const bpm = Math.max(1, Number(p.batchesPerMonth) || 1);
+          const material = p.materials.reduce((a, m) => a + this.matCost(m), 0);
+          const labor = p.labor.reduce((a, l) => a + (Number(l.people) || 0) * (Number(l.wage) || 0), 0);
+          const ohBatch = p.overhead.filter(o => o.basis === 'batch').reduce((a, o) => a + (Number(o.cost) || 0), 0);
+          const fixedMonth = p.overhead.filter(o => o.basis === 'bulan').reduce((a, o) => a + (Number(o.cost) || 0), 0);
+          const overhead = ohBatch + fixedMonth / bpm;
+          const batchTotal = material + labor + overhead;
+          const hpp = batchTotal / y;
+          const price = hpp > 0 ? this.priceFor(hpp, p.method, p.percent, p.rounding) : 0;
+          const profitUnit = price - hpp;
+          const unitsMonth = y * bpm;
+          const varUnit = (material + labor + ohBatch) / y;
+          const contribution = price - varUnit;
+          return {
+            material, labor, overhead, batchTotal, hpp, price, profitUnit, fixedMonth, unitsMonth,
+            realMargin: price ? profitUnit / price * 100 : 0,
+            revenueMonth: price * unitsMonth,
+            costMonth: batchTotal * bpm,
+            profitMonth: profitUnit * unitsMonth,
+            bepUnits: contribution > 0 ? fixedMonth / contribution : null
+          };
+        },
+        get composition() {
+          const c = this.calc, t = c.batchTotal || 1;
+          return [
+            { label: 'Bahan baku', value: c.material / Math.max(1, this.p.yield), pct: c.material / t * 100, color: '#10b981' },
+            { label: 'Tenaga kerja', value: c.labor / Math.max(1, this.p.yield), pct: c.labor / t * 100, color: '#38bdf8' },
+            { label: 'Overhead', value: c.overhead / Math.max(1, this.p.yield), pct: c.overhead / t * 100, color: '#fbbf24' }
+          ];
+        },
+        get scenarios() {
+          const c = this.calc;
+          return [20, 30, 40, 50, 60].map(m => {
+            const price = c.hpp > 0 ? this.priceFor(c.hpp, 'margin', m, this.p.rounding) : 0;
+            return { m, price, profitMonth: (price - c.hpp) * c.unitsMonth, active: this.p.method === 'margin' && this.p.percent === m };
+          });
+        },
+
+        useTemplate(i, silent) {
+          const t = TEMPLATES[i];
+          this.p = {
+            id: null, name: t.name, yield: t.yield, unit: t.unit, batchesPerMonth: t.batchesPerMonth,
+            method: t.method, percent: t.percent, rounding: t.rounding, competitor: t.competitor,
+            materials: t.materials.map(([name, price, qty, uom, use]) => ({ id: id(), name, price, qty, uom, use })),
+            labor: t.labor.map(([name, people, wage]) => ({ id: id(), name, people, wage })),
+            overhead: t.overhead.map(([name, cost, basis]) => ({ id: id(), name, cost, basis }))
+          };
+          if (!silent) Alpine.store('toast').show('Contoh "' + t.name + '" dimuat', 'info');
+        },
+        newProduct() {
+          this.p = blank();
+          Alpine.store('toast').show('Lembar HPP baru', 'info');
+        },
+        saveProduct() {
+          if (!this.p.name.trim()) { Alpine.store('toast').show('Isi nama produk terlebih dahulu', 'error'); return; }
+          if (!this.p.id) this.p.id = id();
+          const snap = JSON.parse(JSON.stringify(this.p));
+          snap.summary = { hpp: this.calc.hpp, price: this.calc.price };
+          const i = this.saved.findIndex(s => s.id === snap.id);
+          if (i >= 0) this.saved[i] = snap; else this.saved.unshift(snap);
+          MF.save('hpp-products', this.saved);
+          Alpine.store('toast').show('Produk disimpan');
+        },
+        loadProduct(s) {
+          const { summary, ...rest } = JSON.parse(JSON.stringify(s));
+          this.p = rest;
+        },
+        deleteProduct(pid) {
+          if (!confirm('Hapus produk ini dari daftar tersimpan?')) return;
+          this.saved = this.saved.filter(s => s.id !== pid);
+          MF.save('hpp-products', this.saved);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

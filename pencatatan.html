@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pencatatan Keuangan – MY Financials</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/common.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js" data-auto-replace-svg="nest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>[x-cloak]{display:none!important}</style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div id="mf-header"></div>
+
+  <main x-data="ledgerApp()" x-init="init()" class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+
+    <!-- ============ EMPTY STATE ============ -->
+    <template x-if="books.length === 0">
+      <section class="mx-auto max-w-2xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-soft sm:p-12">
+        <span class="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-sky-50 text-2xl text-sky-600"><i class="fa-solid fa-book-open"></i></span>
+        <h1 class="mt-5 text-2xl font-extrabold text-slate-900">Mulai pencatatan keuangan</h1>
+        <p class="mt-2 text-slate-600">Buat buku keuangan terpisah untuk usaha, organisasi, pribadi, atau komunitas. Setiap buku memiliki kategori yang disesuaikan.</p>
+        <div class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <template x-for="(t, key) in TYPES" :key="key">
+            <div class="rounded-2xl border border-slate-200 p-4">
+              <span class="mx-auto grid h-10 w-10 place-items-center rounded-xl" :class="t.soft"><i :class="'fa-solid ' + t.icon"></i></span>
+              <p class="mt-2 text-sm font-semibold text-slate-800" x-text="t.label"></p>
+            </div>
+          </template>
+        </div>
+        <div class="mt-8 flex flex-wrap justify-center gap-3">
+          <button @click="openBookModal()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-plus"></i> Buat Buku Baru</button>
+          <button @click="seedDemo()" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-wand-magic-sparkles"></i> Muat Data Contoh</button>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============ APLIKASI ============ -->
+    <template x-if="books.length > 0 && book">
+      <div>
+        <!-- Header buku -->
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between print:hidden">
+          <div class="flex items-center gap-4">
+            <span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-xl" :class="TYPES[book.type].soft">
+              <span x-show="book.type==='usaha'"><i class="fa-solid fa-store"></i></span>
+              <span x-show="book.type==='organisasi'"><i class="fa-solid fa-building-columns"></i></span>
+              <span x-show="book.type==='pribadi'"><i class="fa-solid fa-user"></i></span>
+              <span x-show="book.type==='komunitas'"><i class="fa-solid fa-people-group"></i></span>
+            </span>
+            <div class="min-w-0">
+              <div class="relative" x-data="{ open:false }" @click.outside="open=false">
+                <button @click="open=!open" class="flex items-center gap-2 text-left">
+                  <h1 class="truncate text-2xl font-extrabold tracking-tight text-slate-900" x-text="book.name"></h1>
+                  <span class="text-slate-400"><i class="fa-solid fa-chevron-down text-sm"></i></span>
+                </button>
+                <div x-show="open" x-cloak x-transition class="absolute left-0 z-30 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <p class="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-slate-400">Buku keuangan</p>
+                  <template x-for="b in books" :key="b.id">
+                    <button @click="switchBook(b.id); open=false" class="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-slate-50"
+                            :class="b.id === activeId ? 'bg-brand-50 font-semibold text-brand-800' : 'text-slate-700'">
+                      <span class="truncate" x-text="b.name"></span>
+                      <span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" :class="TYPES[b.type].soft" x-text="TYPES[b.type].label"></span>
+                    </button>
+                  </template>
+                  <div class="mt-1 border-t border-slate-100 pt-1">
+                    <button @click="openBookModal(); open=false" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50"><i class="fa-solid fa-plus"></i> Buku baru</button>
+                    <button @click="openBookModal(book); open=false" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"><i class="fa-solid fa-pen"></i> Ubah buku ini</button>
+                    <button @click="deleteBook(); open=false" class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-rose-600 hover:bg-rose-50"><i class="fa-solid fa-trash"></i> Hapus buku ini</button>
+                  </div>
+                </div>
+              </div>
+              <p class="text-sm text-slate-500"><span x-text="'Buku ' + TYPES[book.type].label"></span> &middot; <span x-text="bookTx.length + ' transaksi'"></span></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="month" x-model="month" class="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+            <button @click="openTxModal('in')" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-arrow-down"></i> Pemasukan</button>
+            <button @click="openTxModal('out')" class="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"><i class="fa-solid fa-arrow-up"></i> Pengeluaran</button>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200 print:hidden">
+          <template x-for="t in [{id:'ringkasan',label:'Ringkasan'},{id:'transaksi',label:'Transaksi'},{id:'laporan',label:'Laporan Arus Kas'}]" :key="t.id">
+            <button @click="tab = t.id" class="-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition"
+                    :class="tab === t.id ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-800'" x-text="t.label"></button>
+          </template>
+        </div>
+
+        <!-- ===== RINGKASAN ===== -->
+        <section x-show="tab === 'ringkasan'" class="mt-6 space-y-6">
+          <!-- KPI -->
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-600 p-5 text-white shadow-soft">
+              <p class="text-xs font-semibold text-brand-50/90"><i class="fa-solid fa-wallet mr-1"></i> Saldo saat ini</p>
+              <p class="mt-2 text-2xl font-extrabold tracking-tight" x-text="MF.rupiah(totalBalance)"></p>
+              <p class="mt-1 text-xs text-brand-50/80">Semua akun, seluruh periode</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <p class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-arrow-down mr-1 text-brand-600"></i> Pemasukan</p>
+              <p class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900" x-text="MF.rupiah(monthIn)"></p>
+              <p class="mt-1 text-xs text-slate-500" x-text="MF.monthLabel(month)"></p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <p class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-arrow-up mr-1 text-orange-500"></i> Pengeluaran</p>
+              <p class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900" x-text="MF.rupiah(monthOut)"></p>
+              <p class="mt-1 text-xs text-slate-500" x-text="MF.monthLabel(month)"></p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <p class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-scale-balanced mr-1 text-slate-400"></i> <span x-text="book.type === 'usaha' ? 'Laba / rugi' : 'Surplus / defisit'"></span></p>
+              <p class="mt-2 text-2xl font-extrabold tracking-tight" :class="monthIn - monthOut >= 0 ? 'text-brand-700' : 'text-rose-600'" x-text="MF.rupiah(monthIn - monthOut)"></p>
+              <p class="mt-1 text-xs text-slate-500">
+                <span x-show="monthIn - monthOut >= 0"><i class="fa-solid fa-circle-check text-brand-600"></i> Surplus</span>
+                <span x-show="monthIn - monthOut < 0"><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> Defisit</span>
+                bulan ini
+              </p>
+            </div>
+          </div>
+
+          <div class="grid gap-6 lg:grid-cols-3">
+            <!-- Grafik 6 bulan -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft lg:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-bold text-slate-900">Arus kas 6 bulan terakhir</h2>
+                <div class="flex items-center gap-4 text-xs text-slate-600">
+                  <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-[#059669]"></span>Pemasukan</span>
+                  <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-[#f97316]"></span>Pengeluaran</span>
+                </div>
+              </div>
+              <div class="relative mt-6 h-56" x-data="{ hover: null }">
+                <!-- grid -->
+                <div class="absolute inset-0 bottom-6 flex flex-col justify-between">
+                  <template x-for="g in [1, 0.75, 0.5, 0.25, 0]" :key="g">
+                    <div class="relative border-t border-dashed border-slate-200">
+                      <span class="absolute -top-2 left-0 bg-white pr-1 text-[10px] text-slate-400" x-text="g ? shortRp(chart.max * g) : ''"></span>
+                    </div>
+                  </template>
+                </div>
+                <div class="absolute inset-0 bottom-6 left-10 flex items-end justify-around border-b border-slate-300">
+                  <template x-for="(m, i) in chart.months" :key="m.ym">
+                    <div class="relative flex h-full w-full cursor-default items-end justify-center gap-[2px] px-2"
+                         @mouseenter="hover = i" @mouseleave="hover = null" :class="hover === i ? 'bg-slate-50' : ''">
+                      <div class="w-full max-w-[22px] rounded-t bg-[#059669] transition-all" :style="'height:' + (m.in / chart.max * 100) + '%'"></div>
+                      <div class="w-full max-w-[22px] rounded-t bg-[#f97316] transition-all" :style="'height:' + (m.out / chart.max * 100) + '%'"></div>
+                      <div x-show="hover === i" x-cloak class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-44 -translate-x-1/2 rounded-xl bg-slate-900 p-3 text-xs text-white shadow-xl">
+                        <p class="mb-1 font-bold" x-text="MF.monthLabel(m.ym)"></p>
+                        <p class="flex justify-between"><span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#059669]"></span>Masuk</span><span x-text="MF.rupiah(m.in)"></span></p>
+                        <p class="flex justify-between"><span class="flex items-center gap-1"><span class="h-2 w-2 rounded-sm bg-[#f97316]"></span>Keluar</span><span x-text="MF.rupiah(m.out)"></span></p>
+                        <p class="mt-1 flex justify-between border-t border-white/20 pt-1 font-semibold"><span>Selisih</span><span x-text="MF.rupiah(m.in - m.out)"></span></p>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+                <div class="absolute bottom-0 left-10 right-0 flex justify-around">
+                  <template x-for="m in chart.months" :key="m.ym">
+                    <span class="w-full text-center text-[11px] font-medium" :class="m.ym === month ? 'text-slate-900' : 'text-slate-400'" x-text="MF.monthShort(m.ym)"></span>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <!-- Saldo per akun -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <h2 class="font-bold text-slate-900">Saldo per akun</h2>
+              <div class="mt-4 space-y-3">
+                <template x-for="a in accountBalances" :key="a.name">
+                  <div class="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
+                    <div class="flex items-center gap-3">
+                      <span class="grid h-9 w-9 place-items-center rounded-lg bg-white text-slate-600 ring-1 ring-slate-200">
+                        <span x-show="a.name==='Kas Tunai'"><i class="fa-solid fa-money-bill-wave"></i></span>
+                        <span x-show="a.name==='Bank'"><i class="fa-solid fa-building-columns"></i></span>
+                        <span x-show="a.name==='E-Wallet'"><i class="fa-solid fa-mobile-screen"></i></span>
+                      </span>
+                      <span class="text-sm font-semibold text-slate-700" x-text="a.name"></span>
+                    </div>
+                    <span class="text-sm font-bold" :class="a.balance < 0 ? 'text-rose-600' : 'text-slate-900'" x-text="MF.rupiah(a.balance)"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid gap-6 lg:grid-cols-2">
+            <!-- Pengeluaran per kategori -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <h2 class="font-bold text-slate-900">Pengeluaran per kategori</h2>
+              <p class="text-xs text-slate-500" x-text="MF.monthLabel(month)"></p>
+              <template x-if="catBreakdown.length === 0">
+                <p class="mt-6 text-center text-sm text-slate-400">Belum ada pengeluaran di bulan ini.</p>
+              </template>
+              <div class="mt-4 space-y-3">
+                <template x-for="c in catBreakdown" :key="c.name">
+                  <div class="group" :title="c.name + ': ' + MF.rupiah(c.total)">
+                    <div class="flex justify-between text-sm">
+                      <span class="font-medium text-slate-700" x-text="c.name"></span>
+                      <span class="text-slate-500"><span class="font-semibold text-slate-900" x-text="MF.rupiah(c.total)"></span> &middot; <span x-text="MF.pct(c.pct, 0)"></span></span>
+                    </div>
+                    <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div class="h-full rounded-full bg-[#f97316] transition-all group-hover:bg-[#ea580c]" :style="'width:' + (c.total / catBreakdown[0].total * 100) + '%'"></div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+
+            <!-- Transaksi terbaru -->
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+              <div class="flex items-center justify-between">
+                <h2 class="font-bold text-slate-900">Transaksi terbaru</h2>
+                <button @click="tab='transaksi'" class="text-xs font-semibold text-brand-700 hover:underline">Lihat semua</button>
+              </div>
+              <template x-if="bookTx.length === 0">
+                <p class="mt-6 text-center text-sm text-slate-400">Belum ada transaksi.</p>
+              </template>
+              <div class="mt-3 divide-y divide-slate-100">
+                <template x-for="t in bookTx.slice(0, 6)" :key="t.id">
+                  <div class="flex items-center justify-between gap-3 py-2.5">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm" :class="t.kind === 'in' ? 'bg-brand-50 text-brand-700' : 'bg-orange-50 text-orange-600'">
+                        <span x-show="t.kind === 'in'"><i class="fa-solid fa-arrow-down"></i></span>
+                        <span x-show="t.kind === 'out'"><i class="fa-solid fa-arrow-up"></i></span>
+                      </span>
+                      <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold text-slate-800" x-text="t.note || t.category"></p>
+                        <p class="text-xs text-slate-500"><span x-text="t.category"></span> &middot; <span x-text="MF.date(t.date)"></span></p>
+                      </div>
+                    </div>
+                    <span class="shrink-0 text-sm font-bold" :class="t.kind === 'in' ? 'text-brand-700' : 'text-slate-900'" x-text="(t.kind === 'in' ? '+' : '−') + MF.rupiah(t.amount)"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== TRANSAKSI ===== -->
+        <section x-show="tab === 'transaksi'" class="mt-6">
+          <div class="rounded-2xl border border-slate-200 bg-white shadow-soft">
+            <div class="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div class="flex flex-wrap gap-2">
+                <div class="relative">
+                  <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400"><i class="fa-solid fa-magnifying-glass text-sm"></i></span>
+                  <input type="search" x-model="filter.q" placeholder="Cari keterangan…" class="w-56 rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+                </div>
+                <select x-model="filter.kind" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
+                  <option value="">Semua jenis</option>
+                  <option value="in">Pemasukan</option>
+                  <option value="out">Pengeluaran</option>
+                </select>
+                <select x-model="filter.category" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
+                  <option value="">Semua kategori</option>
+                  <template x-for="c in allCategories" :key="c"><option :value="c" x-text="c"></option></template>
+                </select>
+                <label class="flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-600">
+                  <input type="checkbox" x-model="filter.allMonths" class="rounded text-brand-600 focus:ring-brand-500"> Semua bulan
+                </label>
+              </div>
+              <button @click="exportCSV()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-file-csv"></i> Ekspor CSV</button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3">Tanggal</th>
+                    <th class="px-4 py-3">Keterangan</th>
+                    <th class="px-4 py-3">Kategori</th>
+                    <th class="px-4 py-3">Akun</th>
+                    <th class="px-4 py-3 text-right">Jumlah</th>
+                    <th class="px-4 py-3"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <template x-for="t in filteredTx" :key="t.id">
+                    <tr class="hover:bg-slate-50">
+                      <td class="whitespace-nowrap px-4 py-3 text-slate-600" x-text="MF.date(t.date)"></td>
+                      <td class="px-4 py-3 font-medium text-slate-800" x-text="t.note || '–'"></td>
+                      <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold" :class="t.kind === 'in' ? 'bg-brand-50 text-brand-800' : 'bg-orange-50 text-orange-800'">
+                          <span x-text="t.kind === 'in' ? '↓' : '↑'"></span><span x-text="t.category"></span>
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-slate-600" x-text="t.account"></td>
+                      <td class="whitespace-nowrap px-4 py-3 text-right font-bold" :class="t.kind === 'in' ? 'text-brand-700' : 'text-slate-900'" x-text="(t.kind === 'in' ? '+' : '−') + MF.rupiah(t.amount)"></td>
+                      <td class="whitespace-nowrap px-4 py-3 text-right">
+                        <button @click="openTxModal(t.kind, t)" class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Ubah"><i class="fa-solid fa-pen"></i></button>
+                        <button @click="deleteTx(t.id)" class="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+                <tfoot x-show="filteredTx.length" class="border-t-2 border-slate-200 bg-slate-50 text-sm">
+                  <tr>
+                    <td colspan="4" class="px-4 py-3 font-semibold text-slate-700">
+                      <span x-text="filteredTx.length + ' transaksi'"></span> &middot;
+                      Masuk <span class="text-brand-700" x-text="MF.rupiah(filteredSum.in)"></span> &middot;
+                      Keluar <span x-text="MF.rupiah(filteredSum.out)"></span>
+                    </td>
+                    <td class="px-4 py-3 text-right font-extrabold" :class="filteredSum.in - filteredSum.out >= 0 ? 'text-brand-700' : 'text-rose-600'" x-text="MF.rupiah(filteredSum.in - filteredSum.out)"></td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+              <p x-show="filteredTx.length === 0" class="px-4 py-12 text-center text-sm text-slate-400">Tidak ada transaksi yang cocok dengan filter.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== LAPORAN ===== -->
+        <section x-show="tab === 'laporan'" class="mt-6">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+            <div class="inline-flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+              <button @click="reportPeriod='month'" class="rounded-lg px-4 py-1.5" :class="reportPeriod==='month' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">Bulanan</button>
+              <button @click="reportPeriod='year'" class="rounded-lg px-4 py-1.5" :class="reportPeriod==='year' ? 'bg-white shadow text-slate-900' : 'text-slate-500'">Tahunan</button>
+            </div>
+            <button @click="window.print()" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-print"></i> Cetak Laporan</button>
+          </div>
+
+          <div class="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-soft sm:p-10 print:border-0 print:shadow-none">
+            <div class="border-b-2 border-slate-900 pb-4 text-center">
+              <p class="text-lg font-extrabold uppercase tracking-wide text-slate-900" x-text="book.name"></p>
+              <p class="font-semibold text-slate-700">Laporan Arus Kas</p>
+              <p class="text-sm text-slate-500" x-text="'Periode ' + report.label"></p>
+            </div>
+
+            <table class="mt-6 w-full text-sm">
+              <tbody>
+                <tr class="font-semibold"><td class="py-2">Saldo awal periode</td><td class="py-2 text-right" x-text="MF.rupiah(report.opening)"></td></tr>
+                <tr><td colspan="2" class="pt-4 pb-1 font-bold text-slate-900">Penerimaan Kas</td></tr>
+                <template x-for="r in report.ins" :key="'i'+r.name">
+                  <tr><td class="py-1 pl-6 text-slate-600" x-text="r.name"></td><td class="py-1 text-right" x-text="MF.rupiah(r.total)"></td></tr>
+                </template>
+                <tr x-show="!report.ins.length"><td class="py-1 pl-6 italic text-slate-400" colspan="2">Tidak ada penerimaan</td></tr>
+                <tr class="border-t border-slate-200 font-semibold"><td class="py-2 pl-6">Total penerimaan</td><td class="py-2 text-right text-brand-700" x-text="MF.rupiah(report.totalIn)"></td></tr>
+
+                <tr><td colspan="2" class="pt-4 pb-1 font-bold text-slate-900">Pengeluaran Kas</td></tr>
+                <template x-for="r in report.outs" :key="'o'+r.name">
+                  <tr><td class="py-1 pl-6 text-slate-600" x-text="r.name"></td><td class="py-1 text-right" x-text="'(' + MF.rupiah(r.total) + ')'"></td></tr>
+                </template>
+                <tr x-show="!report.outs.length"><td class="py-1 pl-6 italic text-slate-400" colspan="2">Tidak ada pengeluaran</td></tr>
+                <tr class="border-t border-slate-200 font-semibold"><td class="py-2 pl-6">Total pengeluaran</td><td class="py-2 text-right" x-text="'(' + MF.rupiah(report.totalOut) + ')'"></td></tr>
+
+                <tr class="border-t border-slate-300 font-bold"><td class="pt-4 pb-2" x-text="'Kenaikan (penurunan) kas bersih'"></td><td class="pt-4 pb-2 text-right" :class="report.totalIn - report.totalOut < 0 ? 'text-rose-600' : ''" x-text="MF.rupiah(report.totalIn - report.totalOut)"></td></tr>
+                <tr class="border-y-2 border-slate-900 text-base font-extrabold"><td class="py-3">Saldo akhir periode</td><td class="py-3 text-right" x-text="MF.rupiah(report.opening + report.totalIn - report.totalOut)"></td></tr>
+              </tbody>
+            </table>
+            <p class="mt-8 text-right text-xs text-slate-400" x-text="'Dicetak dari MY Financials · ' + new Date().toLocaleDateString('id-ID', {dateStyle:'long'})"></p>
+          </div>
+        </section>
+      </div>
+    </template>
+
+    <!-- ============ MODAL TRANSAKSI ============ -->
+    <div x-show="txModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" @keydown.escape.window="txModal=false">
+      <div x-show="txModal" x-transition @click.outside="txModal=false" class="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900" x-text="form.id ? 'Ubah transaksi' : 'Catat transaksi'"></h3>
+          <button @click="txModal=false" class="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form @submit.prevent="saveTx()" class="mt-5 space-y-4">
+          <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+            <button type="button" @click="form.kind='in'; form.category=categories('in')[0]" class="rounded-lg py-2" :class="form.kind==='in' ? 'bg-brand-600 text-white shadow' : 'text-slate-600'">Pemasukan</button>
+            <button type="button" @click="form.kind='out'; form.category=categories('out')[0]" class="rounded-lg py-2" :class="form.kind==='out' ? 'bg-slate-900 text-white shadow' : 'text-slate-600'">Pengeluaran</button>
+          </div>
+          <label class="block">
+            <span class="text-sm font-semibold text-slate-700">Jumlah</span>
+            <div class="relative mt-1.5">
+              <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 font-semibold text-slate-400">Rp</span>
+              <input type="number" min="1" step="any" required x-model.number="form.amount" x-ref="amount" placeholder="0" class="w-full rounded-xl border border-slate-300 py-3 pl-12 pr-4 text-lg font-bold focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+            </div>
+          </label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Tanggal</span>
+              <input type="date" required x-model="form.date" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+            </label>
+            <label class="block">
+              <span class="text-sm font-semibold text-slate-700">Akun</span>
+              <select x-model="form.account" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none">
+                <template x-for="a in ACCOUNTS" :key="a"><option :value="a" x-text="a" :selected="a === form.account"></option></template>
+              </select>
+            </label>
+          </div>
+          <div>
+            <span class="text-sm font-semibold text-slate-700">Kategori</span>
+            <div class="mt-1.5 flex flex-wrap gap-2">
+              <template x-for="c in categories(form.kind)" :key="c">
+                <button type="button" @click="form.category = c" class="rounded-full border px-3 py-1.5 text-xs font-semibold transition"
+                        :class="form.category === c ? (form.kind==='in' ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-900 bg-slate-900 text-white') : 'border-slate-200 text-slate-600 hover:border-slate-300'" x-text="c"></button>
+              </template>
+            </div>
+          </div>
+          <label class="block">
+            <span class="text-sm font-semibold text-slate-700">Keterangan</span>
+            <input type="text" x-model="form.note" placeholder="cth. Penjualan harian, beli bahan, iuran Juni" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" @click="txModal=false" class="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+            <button type="submit" class="rounded-xl bg-brand-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-floppy-disk mr-1"></i> Simpan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ============ MODAL BUKU ============ -->
+    <div x-show="bookModal" x-cloak class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" @keydown.escape.window="bookModal=false">
+      <div x-show="bookModal" x-transition @click.outside="bookModal=false" class="w-full max-w-lg rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
+        <h3 class="text-lg font-bold text-slate-900" x-text="bookForm.id ? 'Ubah buku keuangan' : 'Buku keuangan baru'"></h3>
+        <form @submit.prevent="saveBook()" class="mt-5 space-y-4">
+          <label class="block">
+            <span class="text-sm font-semibold text-slate-700">Nama buku</span>
+            <input type="text" required x-model="bookForm.name" placeholder="cth. Kas Karang Taruna RW 05" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+          </label>
+          <div>
+            <span class="text-sm font-semibold text-slate-700">Jenis</span>
+            <div class="mt-1.5 grid grid-cols-2 gap-2">
+              <template x-for="(t, key) in TYPES" :key="key">
+                <button type="button" @click="bookForm.type = key" class="rounded-xl border-2 p-3 text-left transition"
+                        :class="bookForm.type === key ? 'border-brand-500 bg-brand-50/60' : 'border-slate-200 hover:border-slate-300'">
+                  <span class="block text-sm font-bold text-slate-900" x-text="t.label"></span>
+                  <span class="block text-xs text-slate-500" x-text="t.desc"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+          <label class="block" x-show="!bookForm.id">
+            <span class="text-sm font-semibold text-slate-700">Saldo awal (opsional)</span>
+            <div class="relative mt-1.5">
+              <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-sm font-semibold text-slate-400">Rp</span>
+              <input type="number" min="0" x-model.number="bookForm.opening" placeholder="0" class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+            </div>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" @click="bookModal=false" class="rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
+            <button type="submit" class="rounded-xl bg-brand-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-brand-700">Simpan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <div id="mf-footer"></div>
+
+  <script>
+    MF.renderShell('catat');
+
+    const TYPES = {
+      usaha: { label: 'Usaha', icon: 'fa-store', soft: 'bg-amber-100 text-amber-700', desc: 'UMKM, toko, jasa',
+        in: ['Penjualan', 'Pendapatan Jasa', 'Modal Masuk', 'Pendapatan Lain'],
+        out: ['Bahan Baku', 'Gaji Karyawan', 'Sewa Tempat', 'Listrik & Air', 'Transportasi', 'Pemasaran', 'Peralatan', 'Prive Pemilik', 'Lainnya'] },
+      organisasi: { label: 'Organisasi', icon: 'fa-building-columns', soft: 'bg-violet-100 text-violet-700', desc: 'Yayasan, lembaga, koperasi',
+        in: ['Iuran Anggota', 'Donasi', 'Hibah / Sponsor', 'Hasil Kegiatan', 'Pendapatan Lain'],
+        out: ['Program Kegiatan', 'Operasional Sekretariat', 'Honor Pengurus', 'Konsumsi Rapat', 'Transportasi', 'ATK & Cetak', 'Lainnya'] },
+      pribadi: { label: 'Pribadi', icon: 'fa-user', soft: 'bg-sky-100 text-sky-700', desc: 'Pribadi & rumah tangga',
+        in: ['Gaji', 'Bonus / THR', 'Usaha Sampingan', 'Pemasukan Lain'],
+        out: ['Makan & Minum', 'Transportasi', 'Tagihan & Utilitas', 'Belanja', 'Pendidikan', 'Kesehatan', 'Hiburan', 'Cicilan', 'Tabungan / Investasi', 'Sedekah / Zakat', 'Lainnya'] },
+      komunitas: { label: 'Komunitas', icon: 'fa-people-group', soft: 'bg-rose-100 text-rose-700', desc: 'Arisan, RT/RW, klub, gereja',
+        in: ['Iuran Anggota', 'Kas Arisan', 'Donasi', 'Hasil Bazar', 'Pemasukan Lain'],
+        out: ['Acara / Kegiatan', 'Konsumsi', 'Sosial / Santunan', 'Perlengkapan', 'Sewa Tempat', 'Lainnya'] }
+    };
+    const ACCOUNTS = ['Kas Tunai', 'Bank', 'E-Wallet'];
+
+    function ledgerApp() {
+      return {
+        TYPES, ACCOUNTS, MF,
+        books: [], txs: [], activeId: null,
+        tab: 'ringkasan',
+        month: MF.today().slice(0, 7),
+        filter: { q: '', kind: '', category: '', allMonths: false },
+        reportPeriod: 'month',
+        txModal: false, bookModal: false,
+        form: {}, bookForm: {},
+
+        init() {
+          this.books = MF.load('books', []);
+          this.txs = MF.load('transactions', []);
+          this.activeId = MF.load('active-book', null);
+          if (!this.books.find(b => b.id === this.activeId)) this.activeId = this.books[0]?.id ?? null;
+        },
+        persist() {
+          MF.save('books', this.books);
+          MF.save('transactions', this.txs);
+          MF.save('active-book', this.activeId);
+        },
+
+        // ---------- Turunan ----------
+        get book() { return this.books.find(b => b.id === this.activeId); },
+        get bookTx() {
+          return this.txs.filter(t => t.bookId === this.activeId)
+            .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
+        },
+        get monthTx() { return this.bookTx.filter(t => t.date.startsWith(this.month)); },
+        get monthIn() { return this.monthTx.filter(t => t.kind === 'in').reduce((a, t) => a + t.amount, 0); },
+        get monthOut() { return this.monthTx.filter(t => t.kind === 'out').reduce((a, t) => a + t.amount, 0); },
+        get totalBalance() { return this.bookTx.reduce((a, t) => a + (t.kind === 'in' ? t.amount : -t.amount), 0); },
+        get accountBalances() {
+          return ACCOUNTS.map(name => ({
+            name, balance: this.bookTx.filter(t => t.account === name).reduce((a, t) => a + (t.kind === 'in' ? t.amount : -t.amount), 0)
+          }));
+        },
+        get catBreakdown() {
+          const map = {};
+          this.monthTx.filter(t => t.kind === 'out').forEach(t => { map[t.category] = (map[t.category] || 0) + t.amount; });
+          const total = Object.values(map).reduce((a, b) => a + b, 0);
+          return Object.entries(map).map(([name, v]) => ({ name, total: v, pct: v / total * 100 })).sort((a, b) => b.total - a.total);
+        },
+        get chart() {
+          const [y, m] = this.month.split('-').map(Number);
+          const months = [];
+          for (let i = 5; i >= 0; i--) {
+            const d = new Date(y, m - 1 - i, 1);
+            const ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+            const tx = this.bookTx.filter(t => t.date.startsWith(ym));
+            months.push({ ym, in: tx.filter(t => t.kind === 'in').reduce((a, t) => a + t.amount, 0), out: tx.filter(t => t.kind === 'out').reduce((a, t) => a + t.amount, 0) });
+          }
+          const rawMax = Math.max(1, ...months.flatMap(x => [x.in, x.out]));
+          const mag = Math.pow(10, Math.floor(Math.log10(rawMax)));
+          const max = Math.ceil(rawMax / mag * 2) / 2 * mag;
+          return { months, max };
+        },
+        shortRp(v) {
+          if (v >= 1e9) return MF.num(v / 1e9, 1) + 'M';
+          if (v >= 1e6) return MF.num(v / 1e6, 1) + 'jt';
+          if (v >= 1e3) return MF.num(v / 1e3, 0) + 'rb';
+          return MF.num(v);
+        },
+        get allCategories() { return this.book ? [...TYPES[this.book.type].in, ...TYPES[this.book.type].out] : []; },
+        get filteredTx() {
+          const q = this.filter.q.toLowerCase();
+          return this.bookTx.filter(t =>
+            (this.filter.allMonths || t.date.startsWith(this.month)) &&
+            (!this.filter.kind || t.kind === this.filter.kind) &&
+            (!this.filter.category || t.category === this.filter.category) &&
+            (!q || (t.note || '').toLowerCase().includes(q) || t.category.toLowerCase().includes(q)));
+        },
+        get filteredSum() {
+          return this.filteredTx.reduce((a, t) => { a[t.kind] += t.amount; return a; }, { in: 0, out: 0 });
+        },
+        get report() {
+          let start, end, label;
+          if (this.reportPeriod === 'month') {
+            start = this.month + '-01'; end = this.month + '-31'; label = MF.monthLabel(this.month);
+          } else {
+            const y = this.month.slice(0, 4); start = y + '-01-01'; end = y + '-12-31'; label = 'Tahun ' + y;
+          }
+          const opening = this.bookTx.filter(t => t.date < start).reduce((a, t) => a + (t.kind === 'in' ? t.amount : -t.amount), 0);
+          const inPeriod = this.bookTx.filter(t => t.date >= start && t.date <= end);
+          const group = kind => {
+            const map = {};
+            inPeriod.filter(t => t.kind === kind).forEach(t => { map[t.category] = (map[t.category] || 0) + t.amount; });
+            return Object.entries(map).map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+          };
+          const ins = group('in'), outs = group('out');
+          return { label, opening, ins, outs, totalIn: ins.reduce((a, r) => a + r.total, 0), totalOut: outs.reduce((a, r) => a + r.total, 0) };
+        },
+        categories(kind) { return this.book ? TYPES[this.book.type][kind] : []; },
+
+        // ---------- Aksi buku ----------
+        switchBook(id) { this.activeId = id; this.filter.category = ''; this.persist(); },
+        openBookModal(b) {
+          this.bookForm = b ? { id: b.id, name: b.name, type: b.type } : { name: '', type: 'usaha', opening: null };
+          this.bookModal = true;
+        },
+        saveBook() {
+          const f = this.bookForm;
+          if (f.id) {
+            const b = this.books.find(x => x.id === f.id);
+            b.name = f.name;
+            b.type = f.type;
+          } else {
+            const b = { id: MF.uid(), name: f.name, type: f.type, created: Date.now() };
+            this.books.push(b);
+            this.activeId = b.id;
+            if (f.opening > 0) {
+              this.txs.push({ id: MF.uid(), bookId: b.id, kind: 'in', date: MF.today(), amount: f.opening, account: 'Kas Tunai',
+                category: TYPES[f.type].in.at(-1), note: 'Saldo awal', created: Date.now() });
+            }
+            this.tab = 'ringkasan';
+          }
+          this.persist();
+          this.bookModal = false;
+          Alpine.store('toast').show('Buku keuangan disimpan');
+        },
+        deleteBook() {
+          if (!confirm(`Hapus buku "${this.book.name}" beserta seluruh transaksinya?`)) return;
+          const id = this.activeId;
+          this.books = this.books.filter(b => b.id !== id);
+          this.txs = this.txs.filter(t => t.bookId !== id);
+          this.activeId = this.books[0]?.id ?? null;
+          this.persist();
+          Alpine.store('toast').show('Buku dihapus', 'info');
+        },
+
+        // ---------- Aksi transaksi ----------
+        openTxModal(kind, t) {
+          this.form = t ? { ...t } : {
+            kind, amount: null, account: 'Kas Tunai', note: '', category: this.categories(kind)[0],
+            date: MF.today().startsWith(this.month) ? MF.today() : this.month + '-01'
+          };
+          this.txModal = true;
+          this.$nextTick(() => this.$refs.amount?.focus());
+        },
+        saveTx() {
+          if (!(this.form.amount > 0)) return;
+          if (this.form.id) {
+            const i = this.txs.findIndex(t => t.id === this.form.id);
+            this.txs[i] = { ...this.form };
+          } else {
+            this.txs.push({ ...this.form, id: MF.uid(), bookId: this.activeId, created: Date.now() });
+          }
+          this.persist();
+          this.txModal = false;
+          Alpine.store('toast').show(this.form.kind === 'in' ? 'Pemasukan dicatat' : 'Pengeluaran dicatat');
+        },
+        deleteTx(id) {
+          if (!confirm('Hapus transaksi ini?')) return;
+          this.txs = this.txs.filter(t => t.id !== id);
+          this.persist();
+          Alpine.store('toast').show('Transaksi dihapus', 'info');
+        },
+        exportCSV() {
+          const rows = [['Tanggal', 'Jenis', 'Kategori', 'Akun', 'Keterangan', 'Jumlah']];
+          this.filteredTx.forEach(t => rows.push([t.date, t.kind === 'in' ? 'Pemasukan' : 'Pengeluaran', t.category, t.account, t.note, t.kind === 'in' ? t.amount : -t.amount]));
+          MF.downloadCSV(`${this.book.name.replace(/\W+/g, '-')}-${this.filter.allMonths ? 'semua' : this.month}.csv`, rows);
+        },
+
+        // ---------- Data contoh ----------
+        seedDemo() {
+          let s = 7;
+          const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+          const pick = arr => arr[Math.floor(rnd() * arr.length)];
+          const round = (v, r = 1000) => Math.round(v / r) * r;
+          const now = new Date();
+          const dateIn = (monthsAgo, day) => {
+            const d = new Date(now.getFullYear(), now.getMonth() - monthsAgo, 1);
+            const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+            d.setDate(Math.min(day, last));
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          };
+          const plans = [
+            { name: 'Warung Kopi Senja', type: 'usaha', opening: 15000000, acct: 'Bank', rows: [
+              ['in', 'Penjualan', 'Penjualan harian', 26, [600000, 1300000], ['Kas Tunai', 'E-Wallet', 'Bank']],
+              ['out', 'Bahan Baku', 'Belanja kopi, susu, gula', 6, [900000, 1800000], ['Kas Tunai', 'Bank']],
+              ['out', 'Gaji Karyawan', 'Gaji 2 barista', 1, [5000000, 5000000], ['Bank']],
+              ['out', 'Sewa Tempat', 'Sewa kios bulanan', 1, [2500000, 2500000], ['E-Wallet']],
+              ['out', 'Listrik & Air', 'Token listrik & PDAM', 1, [650000, 900000], ['E-Wallet']],
+              ['out', 'Pemasaran', 'Iklan Instagram', 1, [200000, 500000], ['E-Wallet']],
+              ['out', 'Prive Pemilik', 'Gaji pemilik', 1, [3000000, 3000000], ['E-Wallet']]] },
+            { name: 'Yayasan Cahaya Pendidikan', type: 'organisasi', opening: 25000000, acct: 'Bank', rows: [
+              ['in', 'Donasi', 'Donasi donatur tetap', 4, [500000, 2500000], ['Bank']],
+              ['in', 'Iuran Anggota', 'Iuran pengurus', 1, [1200000, 1200000], ['Bank']],
+              ['out', 'Program Kegiatan', 'Kelas belajar gratis', 2, [1500000, 3500000], ['Bank']],
+              ['out', 'Operasional Sekretariat', 'Listrik & internet sekretariat', 1, [600000, 800000], ['Bank']],
+              ['out', 'ATK & Cetak', 'Cetak modul belajar', 1, [300000, 700000], ['Bank']],
+              ['out', 'Konsumsi Rapat', 'Rapat pengurus bulanan', 1, [250000, 450000], ['Bank']]] },
+            { name: 'Keuangan Keluarga', type: 'pribadi', opening: 8000000, acct: 'Bank', rows: [
+              ['in', 'Gaji', 'Gaji bulanan', 1, [9500000, 9500000], ['Bank']],
+              ['in', 'Usaha Sampingan', 'Jualan online', 2, [300000, 900000], ['E-Wallet']],
+              ['out', 'Makan & Minum', 'Belanja dapur', 8, [150000, 450000], ['Bank']],
+              ['out', 'Transportasi', 'Bensin & ojek', 4, [80000, 200000], ['Bank', 'E-Wallet']],
+              ['out', 'Tagihan & Utilitas', 'Listrik, air, internet', 1, [850000, 1100000], ['Bank']],
+              ['out', 'Cicilan', 'Cicilan motor', 1, [1200000, 1200000], ['Bank']],
+              ['out', 'Pendidikan', 'SPP anak', 1, [750000, 750000], ['Bank']],
+              ['out', 'Tabungan / Investasi', 'Reksa dana bulanan', 1, [1000000, 1000000], ['Bank']],
+              ['out', 'Hiburan', 'Makan di luar', 2, [150000, 350000], ['E-Wallet']]] },
+            { name: 'Arisan & Kas RT 03', type: 'komunitas', opening: 4500000, acct: 'Kas Tunai', rows: [
+              ['in', 'Iuran Anggota', 'Iuran kas warga', 1, [1600000, 1600000], ['Kas Tunai']],
+              ['in', 'Kas Arisan', 'Setoran arisan', 1, [2000000, 2000000], ['Kas Tunai']],
+              ['out', 'Konsumsi', 'Konsumsi pertemuan', 1, [250000, 400000], ['Kas Tunai']],
+              ['out', 'Sosial / Santunan', 'Santunan warga sakit', 1, [300000, 500000], ['Kas Tunai']],
+              ['out', 'Perlengkapan', 'Lampu jalan & kebersihan', 1, [150000, 600000], ['Kas Tunai']]] }
+          ];
+          plans.forEach((p, pi) => {
+            const id = MF.uid() + pi;
+            this.books.push({ id, name: p.name, type: p.type, created: Date.now() });
+            this.txs.push({ id: MF.uid(), bookId: id, kind: 'in', date: dateIn(5, 1), amount: p.opening, account: p.acct, category: TYPES[p.type].in.at(-1), note: 'Saldo awal', created: 0 });
+            for (let mAgo = 5; mAgo >= 0; mAgo--) {
+              p.rows.forEach(([kind, category, note, freq, [lo, hi], accts]) => {
+                for (let k = 0; k < freq; k++) {
+                  const day = freq === 1 ? Math.ceil(rnd() * 10) + (kind === 'in' ? 0 : 2) : Math.ceil((k + rnd()) * 28 / freq);
+                  const date = dateIn(mAgo, day);
+                  if (mAgo === 0 && date > MF.today()) continue;
+                  this.txs.push({ id: MF.uid() + k, bookId: id, kind, category, note, account: pick(accts), date,
+                    amount: round(lo + (hi - lo) * rnd(), lo >= 1000000 ? 50000 : 1000), created: Date.now() + k });
+                }
+              });
+            }
+          });
+          this.activeId = this.books[0].id;
+          this.persist();
+          Alpine.store('toast').show('Data contoh dimuat: 4 buku keuangan');
+        }
+      };
+    }
+  </script>
+</body>
+</html>

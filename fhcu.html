@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cek Kesehatan Keuangan (FHCU) – MY Financials</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/common.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js" data-auto-replace-svg="nest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>[x-cloak]{display:none!important}</style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div id="mf-header"></div>
+
+  <main x-data="fhcuApp()" x-init="init()" class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+
+    <!-- Judul -->
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4 print:hidden">
+      <div>
+        <p class="text-sm font-bold uppercase tracking-widest text-brand-600">Financial Health Check-Up</p>
+        <h1 class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Kuisioner Cek Kesehatan Keuangan</h1>
+        <p class="mt-1 text-sm text-slate-600">Jawab beberapa pertanyaan singkat, dapatkan skor dan rekomendasi perbaikan.</p>
+      </div>
+      <button x-show="history.length && step !== 3" @click="showHistory = !showHistory" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+        <i class="fa-solid fa-clock-rotate-left"></i> <span>Riwayat (<span x-text="history.length"></span>)</span>
+      </button>
+    </div>
+
+    <!-- Riwayat -->
+    <div x-show="showHistory && step !== 3" x-cloak x-transition class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-soft print:hidden">
+      <p class="mb-3 text-sm font-bold text-slate-900">Riwayat hasil cek</p>
+      <div class="divide-y divide-slate-100">
+        <template x-for="h in history" :key="h.id">
+          <div class="flex items-center justify-between gap-3 py-2.5">
+            <div class="flex items-center gap-3">
+              <span class="grid h-10 w-10 place-items-center rounded-xl text-sm font-extrabold" :class="catOf(h.score).soft" x-text="h.score"></span>
+              <div>
+                <p class="text-sm font-semibold text-slate-900"><span x-text="h.name || 'Tanpa nama'"></span> <span class="font-normal text-slate-500">&middot; <span x-text="h.mode === 'usaha' ? 'Usaha' : 'Pribadi'"></span></span></p>
+                <p class="text-xs text-slate-500" x-text="new Date(h.date).toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'})"></p>
+              </div>
+            </div>
+            <div class="flex gap-1">
+              <button @click="viewHistory(h)" class="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50">Lihat</button>
+              <button @click="deleteHistory(h.id)" class="rounded-lg px-2 py-1.5 text-xs text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Hapus"><i class="fa-solid fa-trash"></i></button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Progres -->
+    <div x-show="step > 0 && step < 3" x-cloak class="mb-6 print:hidden">
+      <div class="mb-2 flex justify-between text-xs font-semibold text-slate-500">
+        <span x-text="step === 1 ? 'Langkah 2 dari 3 · Data keuangan' : 'Langkah 3 dari 3 · Perilaku keuangan'"></span>
+        <span x-text="progress + '%'"></span>
+      </div>
+      <div class="h-2 overflow-hidden rounded-full bg-slate-200">
+        <div class="h-full rounded-full bg-brand-600 transition-all duration-500" :style="'width:' + progress + '%'"></div>
+      </div>
+    </div>
+
+    <!-- STEP 0: pilih mode -->
+    <section x-show="step === 0" x-transition.opacity>
+      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+        <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Langkah 1 dari 3</p>
+        <h2 class="mt-1 text-xl font-bold text-slate-900">Apa yang ingin Anda periksa?</h2>
+
+        <div class="mt-5 grid gap-4 sm:grid-cols-2">
+          <button type="button" @click="setMode('pribadi')"
+                  class="flex items-start gap-4 rounded-2xl border-2 p-5 text-left transition"
+                  :class="mode === 'pribadi' ? 'border-brand-500 bg-brand-50/60' : 'border-slate-200 hover:border-slate-300'">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-sky-100 text-xl text-sky-600"><i class="fa-solid fa-user"></i></span>
+            <span>
+              <span class="block font-bold text-slate-900">Keuangan Pribadi / Keluarga</span>
+              <span class="mt-1 block text-sm text-slate-600">Dana darurat, tabungan, cicilan, utang, dan investasi rumah tangga.</span>
+            </span>
+          </button>
+          <button type="button" @click="setMode('usaha')"
+                  class="flex items-start gap-4 rounded-2xl border-2 p-5 text-left transition"
+                  :class="mode === 'usaha' ? 'border-brand-500 bg-brand-50/60' : 'border-slate-200 hover:border-slate-300'">
+            <span class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-xl text-amber-600"><i class="fa-solid fa-store"></i></span>
+            <span>
+              <span class="block font-bold text-slate-900">Keuangan Usaha (UMKM)</span>
+              <span class="mt-1 block text-sm text-slate-600">Profitabilitas, likuiditas, struktur utang, dan tata kelola keuangan usaha.</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="text-sm font-semibold text-slate-700" x-text="mode === 'usaha' ? 'Nama usaha' : 'Nama Anda'"></span>
+            <input type="text" x-model="name" :placeholder="mode === 'usaha' ? 'cth. Keripik Mama Ani' : 'cth. Budi Santoso'"
+                   class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+          </label>
+          <label class="block">
+            <span class="text-sm font-semibold text-slate-700" x-text="mode === 'usaha' ? 'Bidang usaha' : 'Status'"></span>
+            <select x-model="profileType" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+              <template x-for="o in (mode === 'usaha' ? ['Kuliner / Makanan', 'Retail / Toko', 'Jasa', 'Kerajinan / Fesyen', 'Pertanian / Perikanan', 'Lainnya'] : ['Lajang', 'Menikah, belum punya anak', 'Menikah, punya anak', 'Pensiunan'])" :key="o">
+                <option x-text="o"></option>
+              </template>
+            </select>
+          </label>
+        </div>
+
+        <div class="mt-8 flex justify-end">
+          <button @click="next()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-bold text-white shadow-soft hover:bg-brand-700">
+            Lanjut <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 1: data keuangan -->
+    <section x-show="step === 1" x-cloak x-transition.opacity>
+      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Data keuangan <span x-text="mode === 'usaha' ? 'usaha' : 'pribadi'"></span></h2>
+            <p class="mt-1 text-sm text-slate-600">Masukkan angka perkiraan dalam Rupiah. Tidak perlu persis.</p>
+          </div>
+          <button @click="fillSample()" class="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Isi data contoh
+          </button>
+        </div>
+
+        <div class="mt-6 grid gap-5 sm:grid-cols-2">
+          <template x-for="f in fields" :key="f.key">
+            <label class="block">
+              <span class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <span x-text="f.label"></span>
+                <span x-show="f.required" class="text-rose-500">*</span>
+              </span>
+              <div class="relative mt-1.5">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-sm font-semibold text-slate-400">Rp</span>
+                <input type="number" min="0" step="1000" x-model.number="data[f.key]" placeholder="0"
+                       class="w-full rounded-xl border border-slate-300 py-2.5 pl-11 pr-4 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100">
+              </div>
+              <span class="mt-1 block text-xs text-slate-500" x-text="f.hint"></span>
+            </label>
+          </template>
+        </div>
+
+        <p x-show="error" x-text="error" x-cloak class="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"></p>
+
+        <div class="mt-8 flex justify-between">
+          <button @click="step = 0" class="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"><i class="fa-solid fa-arrow-left"></i> Kembali</button>
+          <button @click="next()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-bold text-white shadow-soft hover:bg-brand-700">Lanjut <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: perilaku -->
+    <section x-show="step === 2" x-cloak x-transition.opacity>
+      <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+        <h2 class="text-xl font-bold text-slate-900">Kebiasaan &amp; tata kelola keuangan</h2>
+        <p class="mt-1 text-sm text-slate-600">Pilih jawaban yang paling menggambarkan kondisi Anda saat ini. Terjawab <span class="font-semibold" x-text="answeredCount + '/' + questions.length"></span>.</p>
+
+        <div class="mt-6 space-y-6">
+          <template x-for="(q, qi) in questions" :key="q.id">
+            <div class="rounded-2xl border p-5 transition" :class="answers[q.id] !== undefined ? 'border-brand-200 bg-brand-50/30' : 'border-slate-200'">
+              <p class="font-semibold text-slate-900"><span class="mr-1 text-brand-600" x-text="(qi + 1) + '.'"></span><span x-text="q.text"></span></p>
+              <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                <template x-for="(o, oi) in q.options" :key="oi">
+                  <button type="button" @click="answers[q.id] = oi"
+                          class="flex items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm transition"
+                          :class="answers[q.id] === oi ? 'border-brand-500 bg-white font-semibold text-brand-800 ring-2 ring-brand-100' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'">
+                    <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full border-2" :class="answers[q.id] === oi ? 'border-brand-600' : 'border-slate-300'">
+                      <span class="h-2.5 w-2.5 rounded-full" :class="answers[q.id] === oi ? 'bg-brand-600' : ''"></span>
+                    </span>
+                    <span x-text="o.label"></span>
+                  </button>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <p x-show="error" x-text="error" x-cloak class="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"></p>
+
+        <div class="mt-8 flex justify-between">
+          <button @click="step = 1; error=''" class="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-100"><i class="fa-solid fa-arrow-left"></i> Kembali</button>
+          <button @click="next()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3 text-sm font-bold text-white shadow-soft hover:bg-brand-700"><i class="fa-solid fa-square-poll-vertical"></i> Lihat Hasil</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: hasil -->
+    <section x-show="step === 3" x-cloak x-transition.opacity>
+      <template x-if="result">
+        <div class="space-y-6">
+          <!-- Ringkasan skor -->
+          <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-soft">
+            <div class="grid gap-6 p-6 sm:p-8 md:grid-cols-[220px,1fr] md:items-center">
+              <div class="relative mx-auto h-52 w-52">
+                <svg viewBox="0 0 120 120" class="h-full w-full -rotate-90">
+                  <circle cx="60" cy="60" r="50" fill="none" stroke="#e2e8f0" stroke-width="10"/>
+                  <circle cx="60" cy="60" r="50" fill="none" stroke-width="10" stroke-linecap="round"
+                          :stroke="result.cat.hex" stroke-dasharray="314.16"
+                          :stroke-dashoffset="314.16 * (1 - result.score / 100)" style="transition: stroke-dashoffset 1s ease"/>
+                </svg>
+                <div class="absolute inset-0 grid place-items-center text-center">
+                  <div>
+                    <p class="text-5xl font-extrabold tracking-tight text-slate-900" x-text="result.score"></p>
+                    <p class="text-xs font-semibold text-slate-500">dari 100</p>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-widest text-slate-400">Hasil FHCU &middot; <span x-text="result.mode === 'usaha' ? 'Usaha' : 'Pribadi'"></span></p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-900" x-text="result.name || (result.mode === 'usaha' ? 'Usaha Anda' : 'Keuangan Anda')"></h2>
+                <span class="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-bold" :class="result.cat.soft">
+                  <span x-show="result.score >= 60"><i class="fa-solid fa-circle-check"></i></span>
+                  <span x-show="result.score < 60"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                  <span x-text="result.cat.label"></span>
+                </span>
+                <p class="mt-3 text-sm text-slate-600" x-text="result.cat.desc"></p>
+                <div class="mt-5 grid grid-cols-2 gap-3 sm:max-w-md">
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <p class="text-xs text-slate-500">Skor rasio keuangan (60%)</p>
+                    <p class="text-lg font-bold text-slate-900" x-text="result.ratioScore + '/100'"></p>
+                  </div>
+                  <div class="rounded-xl bg-slate-50 p-3">
+                    <p class="text-xs text-slate-500">Skor perilaku (40%)</p>
+                    <p class="text-lg font-bold text-slate-900" x-text="result.behaviorScore + '/100'"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2 border-t border-slate-100 bg-slate-50 px-6 py-4 print:hidden">
+              <button @click="window.print()" class="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"><i class="fa-solid fa-print"></i> Cetak / PDF</button>
+              <button @click="restart()" class="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700"><i class="fa-solid fa-rotate"></i> Cek Ulang</button>
+              <a :href="result.mode === 'usaha' ? 'hpp.html' : 'pencatatan.html'" class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">
+                <span x-text="result.mode === 'usaha' ? 'Hitung HPP produk' : 'Mulai mencatat keuangan'"></span> <i class="fa-solid fa-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+
+          <!-- Rasio -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+            <h3 class="text-lg font-bold text-slate-900">Analisis rasio keuangan</h3>
+            <div class="mt-5 grid gap-4 md:grid-cols-2">
+              <template x-for="r in result.ratios" :key="r.key">
+                <div class="rounded-2xl border border-slate-200 p-5">
+                  <div class="flex items-start justify-between gap-3">
+                    <div>
+                      <p class="font-semibold text-slate-900" x-text="r.label"></p>
+                      <p class="text-xs text-slate-500" x-text="'Ideal: ' + r.ideal"></p>
+                    </div>
+                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" :class="statusOf(r.score).cls">
+                      <span x-show="r.score >= 70"><i class="fa-solid fa-check"></i></span>
+                      <span x-show="r.score >= 40 && r.score < 70"><i class="fa-solid fa-minus"></i></span>
+                      <span x-show="r.score < 40"><i class="fa-solid fa-xmark"></i></span>
+                      <span x-text="statusOf(r.score).label"></span>
+                    </span>
+                  </div>
+                  <p class="mt-3 text-2xl font-extrabold text-slate-900" x-text="r.display"></p>
+                  <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div class="h-full rounded-full" :class="statusOf(r.score).bar" :style="'width:' + r.score + '%'"></div>
+                  </div>
+                  <p class="mt-2 text-xs text-slate-500" x-text="r.formula"></p>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Perilaku -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+            <h3 class="text-lg font-bold text-slate-900">Kebiasaan keuangan</h3>
+            <div class="mt-4 divide-y divide-slate-100">
+              <template x-for="b in result.behaviors" :key="b.id">
+                <div class="flex items-center justify-between gap-4 py-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold text-slate-800" x-text="b.short"></p>
+                    <p class="truncate text-xs text-slate-500" x-text="b.answer"></p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <div class="flex gap-1">
+                      <template x-for="i in 3" :key="i">
+                        <span class="h-2 w-5 rounded-full" :class="i <= b.score ? statusOf(b.score / 3 * 100).bar : 'bg-slate-200'"></span>
+                      </template>
+                    </div>
+                    <span class="w-8 text-right text-xs font-semibold text-slate-500" x-text="b.score + '/3'"></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Rekomendasi -->
+          <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-8">
+            <h3 class="text-lg font-bold text-slate-900"><i class="fa-solid fa-lightbulb mr-2 text-gold-500"></i>Rekomendasi prioritas</h3>
+            <template x-if="result.recs.length === 0">
+              <p class="mt-3 text-sm text-slate-600">Luar biasa! Semua indikator berada di zona sehat. Pertahankan kebiasaan baik dan tinjau kembali setiap 6 bulan.</p>
+            </template>
+            <ol class="mt-4 space-y-3">
+              <template x-for="(rec, i) in result.recs" :key="i">
+                <li class="flex gap-4 rounded-2xl bg-slate-50 p-4">
+                  <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold"
+                        :class="rec.level === 'high' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'" x-text="i + 1"></span>
+                  <div>
+                    <p class="font-semibold text-slate-900" x-text="rec.title"></p>
+                    <p class="mt-0.5 text-sm text-slate-600" x-text="rec.text"></p>
+                  </div>
+                </li>
+              </template>
+            </ol>
+            <p class="mt-6 text-xs text-slate-400">Catatan: hasil ini merupakan simulasi edukatif dan bukan nasihat keuangan profesional.</p>
+          </div>
+        </div>
+      </template>
+    </section>
+  </main>
+
+  <div id="mf-footer"></div>
+
+  <script>
+    MF.renderShell('fhcu');
+
+    /* ---------- Bank pertanyaan & definisi ---------- */
+    const FHCU = {
+      fields: {
+        pribadi: [
+          { key: 'income', label: 'Pendapatan bersih per bulan', hint: 'Gaji, usaha sampingan, dan pemasukan rutin lainnya.', required: true },
+          { key: 'expense', label: 'Pengeluaran rutin per bulan', hint: 'Makan, transportasi, tagihan, sekolah (di luar cicilan).', required: true },
+          { key: 'debtPay', label: 'Total cicilan utang per bulan', hint: 'KPR, kendaraan, kartu kredit, paylater, pinjaman.' },
+          { key: 'saving', label: 'Tabungan / investasi per bulan', hint: 'Jumlah yang rutin disisihkan setiap bulan.' },
+          { key: 'emergency', label: 'Dana darurat saat ini', hint: 'Uang tunai & tabungan yang bisa dicairkan segera.' },
+          { key: 'investment', label: 'Nilai aset investasi', hint: 'Reksa dana, saham, emas, deposito, obligasi.' },
+          { key: 'assets', label: 'Total nilai aset', hint: 'Termasuk rumah, kendaraan, tabungan, dan investasi.' },
+          { key: 'debts', label: 'Total sisa utang', hint: 'Seluruh pokok utang yang belum lunas.' }
+        ],
+        usaha: [
+          { key: 'revenue', label: 'Omzet rata-rata per bulan', hint: 'Total penjualan kotor per bulan.', required: true },
+          { key: 'cogs', label: 'Biaya bahan / HPP per bulan', hint: 'Bahan baku, barang dagangan, kemasan.', required: true },
+          { key: 'opex', label: 'Biaya operasional per bulan', hint: 'Gaji, sewa, listrik, internet, transportasi, promosi.' },
+          { key: 'cash', label: 'Kas & saldo bank usaha', hint: 'Uang yang tersedia saat ini untuk usaha.' },
+          { key: 'currentAssets', label: 'Aset lancar', hint: 'Kas + piutang + persediaan barang.' },
+          { key: 'currentLiab', label: 'Utang jangka pendek', hint: 'Utang ke pemasok, pinjaman jatuh tempo < 1 tahun.' },
+          { key: 'totalDebt', label: 'Total utang usaha', hint: 'Seluruh pinjaman usaha (jangka pendek + panjang).' },
+          { key: 'equity', label: 'Modal pemilik (ekuitas)', hint: 'Modal disetor + laba yang ditahan.' }
+        ]
+      },
+      samples: {
+        pribadi: { income: 9000000, expense: 5200000, debtPay: 2100000, saving: 700000, emergency: 12000000, investment: 8000000, assets: 180000000, debts: 95000000 },
+        usaha: { revenue: 45000000, cogs: 24000000, opex: 14000000, cash: 18000000, currentAssets: 38000000, currentLiab: 22000000, totalDebt: 60000000, equity: 75000000 }
+      },
+      questions: {
+        pribadi: [
+          { id: 'p1', short: 'Anggaran bulanan', text: 'Apakah Anda membuat anggaran (budget) bulanan?', tip: ['Buat anggaran bulanan', 'Gunakan metode sederhana seperti 50/30/20: 50% kebutuhan, 30% keinginan, 20% tabungan & investasi.'],
+            options: [{ label: 'Tidak pernah', score: 0 }, { label: 'Pernah, tapi jarang', score: 1 }, { label: 'Ya, tapi sering tidak sesuai', score: 2 }, { label: 'Ya, dan disiplin menjalankannya', score: 3 }] },
+          { id: 'p2', short: 'Pencatatan pengeluaran', text: 'Seberapa sering Anda mencatat pengeluaran?', tip: ['Catat setiap pengeluaran', 'Gunakan modul Pencatatan Keuangan agar tahu ke mana uang Anda pergi setiap bulan.'],
+            options: [{ label: 'Tidak pernah', score: 0 }, { label: 'Hanya pengeluaran besar', score: 1 }, { label: 'Mingguan', score: 2 }, { label: 'Setiap hari / setiap transaksi', score: 3 }] },
+          { id: 'p3', short: 'Proteksi asuransi', text: 'Bagaimana proteksi asuransi Anda dan keluarga?', tip: ['Lengkapi proteksi', 'Pastikan minimal memiliki asuransi kesehatan (BPJS) dan pertimbangkan asuransi jiwa jika memiliki tanggungan.'],
+            options: [{ label: 'Tidak punya asuransi', score: 0 }, { label: 'Hanya BPJS Kesehatan', score: 2 }, { label: 'BPJS + asuransi kesehatan swasta', score: 2 }, { label: 'Kesehatan + jiwa sesuai tanggungan', score: 3 }] },
+          { id: 'p4', short: 'Dana pensiun', text: 'Apakah Anda sudah menyiapkan dana pensiun?', tip: ['Mulai siapkan dana pensiun', 'Sisihkan minimal 10% pendapatan untuk hari tua melalui DPLK, BPJS Ketenagakerjaan JHT, atau investasi jangka panjang.'],
+            options: [{ label: 'Belum terpikirkan', score: 0 }, { label: 'Berencana, belum mulai', score: 1 }, { label: 'Sudah mulai, belum rutin', score: 2 }, { label: 'Rutin dan terencana', score: 3 }] },
+          { id: 'p5', short: 'Belanja impulsif', text: 'Seberapa sering Anda membeli barang di luar rencana?', tip: ['Kendalikan belanja impulsif', 'Terapkan aturan tunggu 24 jam sebelum membeli barang yang tidak direncanakan.'],
+            options: [{ label: 'Sangat sering', score: 0 }, { label: 'Cukup sering', score: 1 }, { label: 'Kadang-kadang', score: 2 }, { label: 'Hampir tidak pernah', score: 3 }] },
+          { id: 'p6', short: 'Ketepatan bayar tagihan', text: 'Dalam 6 bulan terakhir, pernahkah Anda terlambat membayar tagihan/cicilan?', tip: ['Hindari keterlambatan pembayaran', 'Aktifkan autodebet dan jadwalkan pembayaran di awal bulan setelah gajian untuk menghindari denda & skor kredit buruk.'],
+            options: [{ label: 'Sering', score: 0 }, { label: '2–3 kali', score: 1 }, { label: 'Sekali', score: 2 }, { label: 'Tidak pernah', score: 3 }] },
+          { id: 'p7', short: 'Utang konsumtif', text: 'Apakah Anda memakai paylater/kartu kredit untuk kebutuhan sehari-hari?', tip: ['Kurangi utang konsumtif', 'Lunasi utang berbunga tinggi terlebih dahulu (metode avalanche) dan batasi penggunaan paylater.'],
+            options: [{ label: 'Ya, hampir setiap bulan', score: 0 }, { label: 'Kadang-kadang', score: 1 }, { label: 'Jarang, dan selalu lunas', score: 2 }, { label: 'Tidak pernah', score: 3 }] },
+          { id: 'p8', short: 'Tujuan keuangan', text: 'Apakah Anda punya tujuan keuangan yang jelas dan tertulis?', tip: ['Tetapkan tujuan keuangan', 'Tuliskan tujuan dengan target nominal dan waktu (mis. DP rumah Rp 100 juta dalam 4 tahun), lalu hitung tabungan bulanannya.'],
+            options: [{ label: 'Tidak ada', score: 0 }, { label: 'Ada, tapi masih di kepala', score: 1 }, { label: 'Tertulis, tanpa target angka', score: 2 }, { label: 'Tertulis dengan target & waktu', score: 3 }] }
+        ],
+        usaha: [
+          { id: 'u1', short: 'Pemisahan keuangan', text: 'Apakah uang usaha dan uang pribadi sudah dipisahkan?', tip: ['Pisahkan rekening usaha & pribadi', 'Buka rekening khusus usaha. Semua pemasukan dan pengeluaran usaha hanya lewat rekening tersebut.'],
+            options: [{ label: 'Masih tercampur', score: 0 }, { label: 'Dipisah, tapi sering terpakai', score: 1 }, { label: 'Sebagian besar terpisah', score: 2 }, { label: 'Terpisah sepenuhnya', score: 3 }] },
+          { id: 'u2', short: 'Pencatatan transaksi', text: 'Bagaimana pencatatan transaksi usaha Anda?', tip: ['Catat semua transaksi usaha', 'Gunakan modul Pencatatan Keuangan untuk merekam setiap penjualan dan pembelian setiap hari.'],
+            options: [{ label: 'Tidak dicatat', score: 0 }, { label: 'Dicatat sebagian', score: 1 }, { label: 'Dicatat di buku/Excel', score: 2 }, { label: 'Tercatat rapi di aplikasi', score: 3 }] },
+          { id: 'u3', short: 'Laporan keuangan', text: 'Apakah usaha Anda menyusun laporan laba rugi secara rutin?', tip: ['Susun laporan laba rugi bulanan', 'Laporan sederhana bulanan membantu Anda tahu apakah usaha benar-benar untung, serta syarat penting saat mengajukan pinjaman.'],
+            options: [{ label: 'Tidak pernah', score: 0 }, { label: 'Hanya saat dibutuhkan', score: 1 }, { label: 'Tahunan', score: 2 }, { label: 'Bulanan', score: 3 }] },
+          { id: 'u4', short: 'Perhitungan HPP', text: 'Bagaimana cara Anda menentukan harga jual produk?', tip: ['Hitung HPP sebelum menetapkan harga', 'Gunakan Kalkulator HPP agar harga jual menutup seluruh biaya dan memberi margin yang layak.'],
+            options: [{ label: 'Ikut harga pesaing saja', score: 0 }, { label: 'Perkiraan kasar', score: 1 }, { label: 'Hitung bahan baku saja', score: 2 }, { label: 'Hitung HPP lengkap + margin', score: 3 }] },
+          { id: 'u5', short: 'Pengelolaan piutang', text: 'Bagaimana pengelolaan piutang (penjualan tempo/utang pelanggan)?', tip: ['Kelola piutang dengan disiplin', 'Catat setiap piutang beserta jatuh temponya, tetapkan batas kredit, dan tagih secara terjadwal.'],
+            options: [{ label: 'Banyak piutang macet', score: 0 }, { label: 'Tidak tercatat jelas', score: 1 }, { label: 'Tercatat, kadang terlambat', score: 2 }, { label: 'Tercatat & tertagih tepat waktu', score: 3 }] },
+          { id: 'u6', short: 'Anggaran & proyeksi kas', text: 'Apakah Anda membuat anggaran dan proyeksi arus kas usaha?', tip: ['Buat proyeksi arus kas', 'Perkirakan pemasukan dan pengeluaran 3 bulan ke depan agar tidak kekurangan kas saat musim sepi.'],
+            options: [{ label: 'Tidak pernah', score: 0 }, { label: 'Hanya perkiraan di kepala', score: 1 }, { label: 'Anggaran tahunan saja', score: 2 }, { label: 'Anggaran & proyeksi bulanan', score: 3 }] },
+          { id: 'u7', short: 'Legalitas & pajak', text: 'Bagaimana status legalitas dan kepatuhan pajak usaha?', tip: ['Lengkapi legalitas & pajak', 'Urus NIB melalui OSS dan NPWP. UMKM dapat memanfaatkan tarif PPh Final 0,5% dari omzet.'],
+            options: [{ label: 'Belum punya izin', score: 0 }, { label: 'Punya NIB saja', score: 1 }, { label: 'NIB + NPWP, pajak belum rutin', score: 2 }, { label: 'Lengkap & lapor pajak rutin', score: 3 }] },
+          { id: 'u8', short: 'Gaji pemilik', text: 'Bagaimana Anda mengambil uang dari usaha untuk keperluan pribadi?', tip: ['Tetapkan gaji pemilik', 'Gaji diri sendiri dalam jumlah tetap setiap bulan, jangan mengambil kas usaha sesuka hati.'],
+            options: [{ label: 'Ambil kapan saja', score: 0 }, { label: 'Sering ambil di luar rencana', score: 1 }, { label: 'Kadang ambil di luar jatah', score: 2 }, { label: 'Gaji tetap per bulan', score: 3 }] }
+        ]
+      }
+    };
+
+    function fhcuApp() {
+      return {
+        step: 0,
+        mode: 'pribadi',
+        name: '',
+        profileType: 'Lajang',
+        data: {},
+        answers: {},
+        error: '',
+        result: null,
+        history: [],
+        showHistory: false,
+
+        init() {
+          this.history = MF.load('fhcu-history', []);
+        },
+        get fields() { return FHCU.fields[this.mode]; },
+        get questions() { return FHCU.questions[this.mode]; },
+        get answeredCount() { return this.questions.filter(q => this.answers[q.id] !== undefined).length; },
+        get progress() {
+          if (this.step === 1) return 33 + Math.round(this.fields.filter(f => this.data[f.key] > 0).length / this.fields.length * 33);
+          if (this.step === 2) return 66 + Math.round(this.answeredCount / this.questions.length * 34);
+          return 0;
+        },
+
+        setMode(m) {
+          if (this.mode === m) return;
+          this.mode = m; this.data = {}; this.answers = {};
+          this.profileType = m === 'usaha' ? 'Kuliner / Makanan' : 'Lajang';
+        },
+        fillSample() {
+          this.data = { ...FHCU.samples[this.mode] };
+          if (!this.name) this.name = this.mode === 'usaha' ? 'Keripik Mama Ani' : 'Budi Santoso';
+        },
+        next() {
+          this.error = '';
+          if (this.step === 1) {
+            const missing = this.fields.filter(f => f.required && !(this.data[f.key] > 0));
+            if (missing.length) { this.error = 'Mohon isi: ' + missing.map(f => f.label).join(', ') + '.'; return; }
+          }
+          if (this.step === 2) {
+            if (this.answeredCount < this.questions.length) { this.error = 'Masih ada ' + (this.questions.length - this.answeredCount) + ' pertanyaan yang belum dijawab.'; return; }
+            this.compute();
+            return;
+          }
+          this.step++;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+
+        catOf(score) {
+          if (score >= 80) return { label: 'Sehat', hex: '#059669', soft: 'bg-brand-100 text-brand-800', desc: 'Kondisi keuangan Anda sangat baik. Fondasi kuat untuk mencapai tujuan jangka panjang.' };
+          if (score >= 60) return { label: 'Cukup Sehat', hex: '#0284c7', soft: 'bg-sky-100 text-sky-800', desc: 'Kondisi keuangan cukup baik, namun masih ada beberapa aspek yang perlu ditingkatkan.' };
+          if (score >= 40) return { label: 'Perlu Perhatian', hex: '#d97706', soft: 'bg-amber-100 text-amber-800', desc: 'Ada beberapa titik lemah yang berisiko. Segera lakukan perbaikan sesuai rekomendasi.' };
+          return { label: 'Tidak Sehat', hex: '#e11d48', soft: 'bg-rose-100 text-rose-800', desc: 'Kondisi keuangan rentan terhadap guncangan. Prioritaskan langkah perbaikan di bawah ini.' };
+        },
+        statusOf(score) {
+          if (score >= 70) return { label: 'Baik', cls: 'bg-brand-100 text-brand-800', bar: 'bg-brand-500' };
+          if (score >= 40) return { label: 'Waspada', cls: 'bg-amber-100 text-amber-800', bar: 'bg-amber-500' };
+          return { label: 'Buruk', cls: 'bg-rose-100 text-rose-800', bar: 'bg-rose-500' };
+        },
+
+        computeRatios() {
+          const d = Object.fromEntries(this.fields.map(f => [f.key, Number(this.data[f.key]) || 0]));
+          const R = [];
+          if (this.mode === 'pribadi') {
+            const monthly = d.expense + d.debtPay;
+            const ef = monthly ? d.emergency / monthly : 0;
+            R.push({ key: 'ef', label: 'Rasio Dana Darurat', ideal: '≥ 6 bulan pengeluaran', display: MF.num(ef, 1) + ' bulan',
+              formula: 'Dana darurat ÷ (pengeluaran + cicilan) per bulan',
+              score: ef >= 6 ? 100 : ef >= 3 ? 70 : ef >= 1 ? 40 : 10,
+              rec: ['Bangun dana darurat', `Targetkan dana darurat minimal ${MF.rupiah(monthly * 6)} (6× pengeluaran bulanan). Simpan di rekening terpisah atau reksa dana pasar uang.`] });
+            const sr = d.income ? d.saving / d.income * 100 : 0;
+            R.push({ key: 'sr', label: 'Rasio Tabungan', ideal: '≥ 10–20% pendapatan', display: MF.pct(sr), formula: 'Tabungan per bulan ÷ pendapatan',
+              score: sr >= 20 ? 100 : sr >= 10 ? 75 : sr >= 5 ? 45 : 15,
+              rec: ['Tingkatkan porsi tabungan', `Sisihkan minimal ${MF.rupiah(d.income * 0.1)} (10%) di awal bulan, langsung setelah menerima pendapatan ("bayar diri sendiri dulu").`] });
+            const dsr = d.income ? d.debtPay / d.income * 100 : 0;
+            R.push({ key: 'dsr', label: 'Rasio Cicilan Utang (DSR)', ideal: '≤ 30% pendapatan', display: MF.pct(dsr), formula: 'Total cicilan per bulan ÷ pendapatan',
+              score: dsr <= 30 ? 100 : dsr <= 35 ? 70 : dsr <= 50 ? 35 : 5,
+              rec: ['Turunkan beban cicilan', `Cicilan Anda sebaiknya tidak lebih dari ${MF.rupiah(d.income * 0.3)} per bulan. Hindari utang baru dan pertimbangkan restrukturisasi.`] });
+            const da = d.assets ? d.debts / d.assets * 100 : (d.debts ? 999 : 0);
+            R.push({ key: 'da', label: 'Rasio Utang terhadap Aset', ideal: '≤ 50%', display: da > 900 ? '> 100%' : MF.pct(da), formula: 'Total utang ÷ total aset',
+              score: da <= 30 ? 100 : da <= 50 ? 70 : da <= 80 ? 35 : 5,
+              rec: ['Kurangi rasio utang', 'Prioritaskan pelunasan utang dan hindari membeli aset konsumtif dengan kredit.'] });
+            const nw = d.assets - d.debts;
+            const ir = nw > 0 ? d.investment / nw * 100 : 0;
+            R.push({ key: 'ir', label: 'Rasio Investasi', ideal: '≥ 25–50% kekayaan bersih', display: MF.pct(ir), formula: 'Aset investasi ÷ kekayaan bersih (aset − utang)',
+              score: ir >= 50 ? 100 : ir >= 25 ? 70 : ir >= 10 ? 40 : 15,
+              rec: ['Perbesar aset produktif', 'Alokasikan sebagian tabungan ke instrumen investasi sesuai profil risiko (reksa dana, SBN ritel, emas).'] });
+            const surplus = d.income - d.expense - d.debtPay - d.saving;
+            return { R, extra: surplus < 0 ? { title: 'Arus kas bulanan defisit', text: `Pengeluaran, cicilan, dan tabungan melebihi pendapatan sebesar ${MF.rupiah(-surplus)}. Tinjau ulang pos pengeluaran non-esensial.` } : null };
+          } else {
+            const np = d.revenue ? (d.revenue - d.cogs - d.opex) / d.revenue * 100 : 0;
+            R.push({ key: 'np', label: 'Margin Laba Bersih', ideal: '≥ 10%', display: MF.pct(np), formula: '(Omzet − HPP − biaya operasional) ÷ omzet',
+              score: np >= 15 ? 100 : np >= 10 ? 75 : np >= 5 ? 45 : np >= 0 ? 25 : 0,
+              rec: ['Perbaiki margin laba bersih', `Laba bersih saat ini ${MF.rupiah(d.revenue - d.cogs - d.opex)}/bulan. Evaluasi biaya operasional terbesar dan pertimbangkan penyesuaian harga jual.`] });
+            const gp = d.revenue ? (d.revenue - d.cogs) / d.revenue * 100 : 0;
+            R.push({ key: 'gp', label: 'Margin Laba Kotor', ideal: '≥ 30%', display: MF.pct(gp), formula: '(Omzet − HPP) ÷ omzet',
+              score: gp >= 40 ? 100 : gp >= 30 ? 75 : gp >= 15 ? 40 : 15,
+              rec: ['Tekan biaya bahan / HPP', 'Negosiasi harga dengan pemasok, beli dalam jumlah besar, kurangi bahan terbuang, atau hitung ulang HPP dan harga jual.'] });
+            const cr = d.currentLiab ? d.currentAssets / d.currentLiab : (d.currentAssets ? 99 : 0);
+            R.push({ key: 'cr', label: 'Rasio Lancar (Likuiditas)', ideal: '≥ 1,5×', display: cr >= 99 ? 'Tanpa utang lancar' : MF.num(cr, 2) + '×', formula: 'Aset lancar ÷ utang jangka pendek',
+              score: cr >= 2 ? 100 : cr >= 1.5 ? 80 : cr >= 1 ? 50 : 15,
+              rec: ['Jaga likuiditas', 'Percepat penagihan piutang, kurangi stok yang lambat laku, dan hindari membiayai aset jangka panjang dengan utang jangka pendek.'] });
+            const der = d.equity > 0 ? d.totalDebt / d.equity : 99;
+            R.push({ key: 'der', label: 'Rasio Utang terhadap Modal (DER)', ideal: '≤ 1×', display: d.equity > 0 ? MF.num(der, 2) + '×' : 'Modal negatif', formula: 'Total utang ÷ modal pemilik',
+              score: der <= 0.5 ? 100 : der <= 1 ? 75 : der <= 2 ? 40 : 10,
+              rec: ['Kurangi ketergantungan pada utang', 'Tahan sebagian laba sebagai tambahan modal dan prioritaskan pelunasan utang berbunga tinggi.'] });
+            const burn = d.cogs + d.opex;
+            const rw = burn ? d.cash / burn : 0;
+            R.push({ key: 'rw', label: 'Ketahanan Kas', ideal: '≥ 3 bulan biaya', display: MF.num(rw, 1) + ' bulan', formula: 'Kas ÷ (HPP + biaya operasional) per bulan',
+              score: rw >= 3 ? 100 : rw >= 2 ? 75 : rw >= 1 ? 45 : 15,
+              rec: ['Bangun cadangan kas usaha', `Targetkan kas cadangan minimal ${MF.rupiah(burn * 3)} (3 bulan biaya) untuk menghadapi musim sepi.`] });
+            const loss = d.revenue - d.cogs - d.opex;
+            return { R, extra: loss < 0 ? { title: 'Usaha sedang merugi', text: `Biaya melebihi omzet sebesar ${MF.rupiah(-loss)} per bulan. Segera hitung ulang HPP dan potong biaya yang tidak menambah penjualan.` } : null };
+          }
+        },
+
+        compute() {
+          const { R, extra } = this.computeRatios();
+          const ratioScore = Math.round(R.reduce((a, r) => a + r.score, 0) / R.length);
+          const behaviors = this.questions.map(q => {
+            const o = q.options[this.answers[q.id]];
+            return { id: q.id, short: q.short, answer: o.label, score: o.score, tip: q.tip };
+          });
+          const behaviorScore = Math.round(behaviors.reduce((a, b) => a + b.score, 0) / (behaviors.length * 3) * 100);
+          const score = Math.round(ratioScore * 0.6 + behaviorScore * 0.4);
+
+          const recs = [];
+          if (extra) recs.push({ level: 'high', ...extra });
+          R.filter(r => r.score < 70).sort((a, b) => a.score - b.score)
+            .forEach(r => recs.push({ level: r.score < 40 ? 'high' : 'mid', title: r.rec[0], text: r.rec[1] }));
+          behaviors.filter(b => b.score <= 1).forEach(b => recs.push({ level: b.score === 0 ? 'high' : 'mid', title: b.tip[0], text: b.tip[1] }));
+          recs.sort((a, b) => (a.level === 'high' ? 0 : 1) - (b.level === 'high' ? 0 : 1));
+
+          const cat = this.catOf(score);
+          this.result = {
+            id: MF.uid(), date: new Date().toISOString(), name: this.name, mode: this.mode, profileType: this.profileType,
+            score, ratioScore, behaviorScore, category: cat.label, cat,
+            ratios: R.map(({ rec, ...r }) => r), behaviors: behaviors.map(({ tip, ...b }) => b), recs
+          };
+          this.history.unshift(this.result);
+          this.history = this.history.slice(0, 10);
+          MF.save('fhcu-history', this.history);
+          this.step = 3;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          Alpine.store('toast').show('Hasil cek kesehatan tersimpan di riwayat');
+        },
+
+        viewHistory(h) {
+          this.result = { ...h, cat: this.catOf(h.score) };
+          this.showHistory = false;
+          this.step = 3;
+        },
+        deleteHistory(id) {
+          this.history = this.history.filter(h => h.id !== id);
+          MF.save('fhcu-history', this.history);
+          if (!this.history.length) this.showHistory = false;
+        },
+        restart() {
+          this.step = 0; this.data = {}; this.answers = {}; this.result = null; this.error = '';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      };
+    }
+  </script>
+</body>
+</html>

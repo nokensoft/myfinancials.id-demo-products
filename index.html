@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MY Financials – Simulasi Produk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/common.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/all.min.js" data-auto-replace-svg="nest"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+  <style>[x-cloak]{display:none!important}</style>
+</head>
+<body class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div id="mf-header"></div>
+
+  <main x-data="homeApp()">
+    <!-- Hero -->
+    <section class="relative overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-brand-600 text-white">
+      <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl"></div>
+      <div class="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-gold-400/20 blur-3xl"></div>
+      <div class="relative mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-20">
+        <div>
+          <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold ring-1 ring-white/25">
+            <i class="fa-solid fa-flask"></i> Simulasi Aplikasi Web
+          </span>
+          <h1 class="mt-5 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+            Kelola keuangan lebih <span class="text-gold-400">sehat</span>, tercatat, dan terukur.
+          </h1>
+          <p class="mt-5 max-w-xl text-base text-brand-50/90 sm:text-lg">
+            MY Financials membantu pribadi, UMKM, organisasi, dan komunitas memahami kondisi keuangan,
+            mencatat transaksi harian, dan menghitung harga pokok produksi dengan mudah.
+          </p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <a href="fhcu.html" class="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-brand-700 shadow-lg hover:bg-brand-50">
+              <i class="fa-solid fa-heart-pulse"></i> Mulai Cek Kesehatan
+            </a>
+            <a href="#modul" class="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-semibold ring-1 ring-white/30 hover:bg-white/20">
+              Lihat Semua Modul <i class="fa-solid fa-arrow-down"></i>
+            </a>
+          </div>
+        </div>
+
+        <!-- Ringkasan aktivitas -->
+        <div class="rounded-3xl bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur">
+          <p class="text-sm font-semibold text-brand-50">Aktivitas Anda di simulasi ini</p>
+          <div class="mt-4 grid gap-4 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <div class="rounded-2xl bg-white p-4 text-slate-800">
+              <p class="text-xs font-medium text-slate-500">Skor FHCU terakhir</p>
+              <template x-if="lastFhcu">
+                <div>
+                  <p class="mt-1 text-3xl font-extrabold" :class="lastFhcu.color" x-text="lastFhcu.score"></p>
+                  <p class="text-xs text-slate-500"><span x-text="lastFhcu.category"></span> &middot; <span x-text="lastFhcu.mode"></span></p>
+                </div>
+              </template>
+              <template x-if="!lastFhcu">
+                <p class="mt-2 text-sm text-slate-400">Belum ada hasil</p>
+              </template>
+            </div>
+            <div class="rounded-2xl bg-white p-4 text-slate-800">
+              <p class="text-xs font-medium text-slate-500">Buku keuangan</p>
+              <p class="mt-1 text-3xl font-extrabold text-slate-900" x-text="books"></p>
+              <p class="text-xs text-slate-500"><span x-text="txCount"></span> transaksi tercatat</p>
+            </div>
+            <div class="rounded-2xl bg-white p-4 text-slate-800">
+              <p class="text-xs font-medium text-slate-500">Produk dihitung HPP</p>
+              <p class="mt-1 text-3xl font-extrabold text-slate-900" x-text="hppCount"></p>
+              <p class="text-xs text-slate-500">tersimpan</p>
+            </div>
+          </div>
+          <button @click="resetAll()" class="mt-4 text-xs font-medium text-brand-50/80 underline-offset-2 hover:underline">
+            <i class="fa-solid fa-rotate-left mr-1"></i>Reset semua data simulasi
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modul -->
+    <section id="modul" class="mx-auto max-w-7xl scroll-mt-20 px-4 py-14 sm:px-6">
+      <div class="max-w-2xl">
+        <p class="text-sm font-bold uppercase tracking-widest text-brand-600">Modul Produk</p>
+        <h2 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-900">Tiga alat utama MY Financials</h2>
+        <p class="mt-3 text-slate-600">Setiap modul dapat dicoba langsung. Semua data hanya disimpan di peramban Anda.</p>
+      </div>
+
+      <div class="mt-10 grid gap-6 md:grid-cols-3">
+        <a href="fhcu.html" class="group flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-soft transition hover:-translate-y-1 hover:border-brand-300">
+          <span class="grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-xl text-rose-600"><i class="fa-solid fa-heart-pulse"></i></span>
+          <h3 class="mt-5 text-lg font-bold text-slate-900">Cek Kesehatan Keuangan (FHCU)</h3>
+          <p class="mt-2 flex-1 text-sm text-slate-600">Kuisioner <em>Financial Health Check-Up</em> untuk keuangan pribadi atau usaha. Dapatkan skor, analisis rasio, dan rekomendasi perbaikan.</p>
+          <ul class="mt-4 space-y-1.5 text-sm text-slate-600">
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Mode Pribadi &amp; Usaha</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Analisis 5 rasio keuangan</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Rekomendasi otomatis</li>
+          </ul>
+          <span class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-brand-700">Mulai kuisioner <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i></span>
+        </a>
+
+        <a href="pencatatan.html" class="group flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-soft transition hover:-translate-y-1 hover:border-brand-300">
+          <span class="grid h-12 w-12 place-items-center rounded-2xl bg-sky-50 text-xl text-sky-600"><i class="fa-solid fa-book"></i></span>
+          <h3 class="mt-5 text-lg font-bold text-slate-900">Pencatatan Keuangan</h3>
+          <p class="mt-2 flex-1 text-sm text-slate-600">Catat pemasukan &amp; pengeluaran untuk usaha, organisasi, pribadi, atau komunitas dalam buku yang terpisah.</p>
+          <ul class="mt-4 space-y-1.5 text-sm text-slate-600">
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Banyak buku, 4 jenis entitas</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Kas, bank &amp; dompet digital</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Laporan &amp; ekspor CSV</li>
+          </ul>
+          <span class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-brand-700">Buka pencatatan <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i></span>
+        </a>
+
+        <a href="hpp.html" class="group flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-soft transition hover:-translate-y-1 hover:border-brand-300">
+          <span class="grid h-12 w-12 place-items-center rounded-2xl bg-amber-50 text-xl text-amber-600"><i class="fa-solid fa-calculator"></i></span>
+          <h3 class="mt-5 text-lg font-bold text-slate-900">Kalkulator HPP UMKM</h3>
+          <p class="mt-2 flex-1 text-sm text-slate-600">Hitung Harga Pokok Produksi per unit dari bahan baku, tenaga kerja, dan overhead, lalu tentukan harga jual ideal.</p>
+          <ul class="mt-4 space-y-1.5 text-sm text-slate-600">
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Rincian biaya per batch</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Saran harga jual &amp; margin</li>
+            <li><i class="fa-solid fa-check mr-2 text-brand-600"></i>Titik impas (BEP)</li>
+          </ul>
+          <span class="mt-6 inline-flex items-center gap-2 text-sm font-bold text-brand-700">Hitung HPP <i class="fa-solid fa-arrow-right transition group-hover:translate-x-1"></i></span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Alur -->
+    <section class="mx-auto max-w-7xl px-4 sm:px-6">
+      <div class="rounded-3xl border border-slate-200 bg-white p-8 shadow-soft">
+        <h2 class="text-xl font-extrabold text-slate-900">Alur penggunaan yang disarankan</h2>
+        <div class="mt-6 grid gap-6 md:grid-cols-3">
+          <div class="flex gap-4">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">1</span>
+            <div><p class="font-semibold text-slate-900">Kenali kondisi</p><p class="text-sm text-slate-600">Isi kuisioner FHCU untuk melihat titik lemah keuangan Anda.</p></div>
+          </div>
+          <div class="flex gap-4">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">2</span>
+            <div><p class="font-semibold text-slate-900">Catat dengan disiplin</p><p class="text-sm text-slate-600">Gunakan pencatatan harian agar arus kas selalu terpantau.</p></div>
+          </div>
+          <div class="flex gap-4">
+            <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-600 font-bold text-white">3</span>
+            <div><p class="font-semibold text-slate-900">Tentukan harga tepat</p><p class="text-sm text-slate-600">Bagi pelaku usaha, hitung HPP agar harga jual tetap menguntungkan.</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="mf-footer"></div>
+
+  <script>
+    MF.renderShell('home');
+
+    function homeApp() {
+      const hist = MF.load('fhcu-history', []);
+      const books = MF.load('books', []);
+      const tx = MF.load('transactions', []);
+      const hpp = MF.load('hpp-products', []);
+      const last = hist[0];
+      return {
+        lastFhcu: last ? {
+          score: last.score, category: last.category,
+          mode: last.mode === 'usaha' ? 'Usaha' : 'Pribadi',
+          color: last.score >= 80 ? 'text-brand-600' : last.score >= 60 ? 'text-sky-600' : last.score >= 40 ? 'text-amber-600' : 'text-rose-600'
+        } : null,
+        books: books.length,
+        txCount: tx.length,
+        hppCount: hpp.length,
+        resetAll() {
+          if (!confirm('Hapus semua data simulasi (FHCU, pencatatan, HPP)?')) return;
+          Object.keys(localStorage).filter(k => k.startsWith('mf:')).forEach(k => localStorage.removeItem(k));
+          location.reload();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
